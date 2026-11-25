@@ -1,41 +1,5 @@
-import json
 from datetime import datetime
-from pathlib import Path
-
-# Archivo donde se guardan los registros meteorológicos
-ARCHIVO_DATOS = Path("data") / "datos_meteorologicos.json"
-
-
-def cargar_datos():
-    """Carga los registros existentes. Si el archivo no existe, devuelve una lista vacía."""
-    if not ARCHIVO_DATOS.exists():
-        return []
-
-    try:
-        with ARCHIVO_DATOS.open("r", encoding="utf-8") as archivo:
-            datos = json.load(archivo)
-
-        if not isinstance(datos, list):
-            print("Aviso: el archivo JSON no contiene una lista. Se iniciará vacío.")
-            return []
-
-        return datos
-
-    except (json.JSONDecodeError, OSError) as error:
-        print(f"No se pudieron leer los datos: {error}")
-        return []
-
-
-def guardar_datos(datos):
-    """Guarda todos los registros en el archivo JSON."""
-    try:
-        ARCHIVO_DATOS.parent.mkdir(parents=True, exist_ok=True)
-        with ARCHIVO_DATOS.open("w", encoding="utf-8") as archivo:
-            json.dump(datos, archivo, ensure_ascii=False, indent=4)
-        return True
-    except OSError as error:
-        print(f"Error al guardar los datos: {error}")
-        return False
+from almacenamiento import cargar_datos, guardar_datos, existe_duplicado
 
 
 def pedir_texto(mensaje):
@@ -79,9 +43,16 @@ def registrar_dato(datos):
     """Pide los datos meteorológicos, los valida y los guarda."""
     print("\n--- Registrar datos meteorológicos ---")
 
+    fecha = pedir_fecha()
+    zona = pedir_texto("Zona geográfica: ")
+
+    if existe_duplicado(datos, fecha, zona):
+        print("Error: ya existe un registro para esa fecha y zona.")
+        return
+
     registro = {
-        "fecha": pedir_fecha(),
-        "zona": pedir_texto("Zona geográfica: "),
+        "fecha": fecha,
+        "zona": zona,
         "temperatura": pedir_numero("Temperatura (°C): "),
         "humedad": pedir_numero("Humedad (%): ", 0, 100),
         "viento": pedir_numero("Velocidad del viento (km/h): ", 0),
@@ -144,7 +115,12 @@ def mostrar_menu():
 
 def main():
     """Función principal: controla el menú de la aplicación."""
-    datos = cargar_datos()
+    try:
+        datos = cargar_datos()
+    except (OSError, ValueError) as error:
+        print(f"Error al cargar los datos: {error}")
+        print("Aplicación detenida para proteger el histórico.")
+        return
 
     while True:
         mostrar_menu()
