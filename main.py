@@ -58,7 +58,55 @@ def pedir_fecha():
             print("Fecha no válida. Ejemplo correcto: 2026-11-24.")
 
 
-def pedir_numero(mensaje, minimo=None, maximo=None):
+def pedir_temperatura(mensaje, minimo=-60, maximo=60):
+    """Solicita un número y comprueba sus límites cuando corresponda."""
+    while True:
+        entrada = input(mensaje).strip().replace(",", ".")
+        try:
+            numero = float(entrada)
+            if minimo is not None and numero < minimo:
+                print(f"El valor debe ser como mínimo {minimo}.")
+                continue
+            if maximo is not None and numero > maximo:
+                print(f"El valor debe ser como máximo {maximo}.")
+                continue
+            return numero
+        except ValueError:
+            print("Introduce un número válido.")
+
+def pedir_humedad(mensaje, minimo=0, maximo=100):
+    """Solicita un número y comprueba sus límites cuando corresponda."""
+    while True:
+        entrada = input(mensaje).strip().replace(",", ".")
+        try:
+            numero = float(entrada)
+            if minimo is not None and numero < minimo:
+                print(f"El valor debe ser como mínimo {minimo}.")
+                continue
+            if maximo is not None and numero > maximo:
+                print(f"El valor debe ser como máximo {maximo}.")
+                continue
+            return numero
+        except ValueError:
+            print("Introduce un número válido.")
+
+def pedir_viento(mensaje, minimo=0, maximo=300):
+    """Solicita un número y comprueba sus límites cuando corresponda."""
+    while True:
+        entrada = input(mensaje).strip().replace(",", ".")
+        try:
+            numero = float(entrada)
+            if minimo is not None and numero < minimo:
+                print(f"El valor debe ser como mínimo {minimo}.")
+                continue
+            if maximo is not None and numero > maximo:
+                print(f"El valor debe ser como máximo {maximo}.")
+                continue
+            return numero
+        except ValueError:
+            print("Introduce un número válido.")
+
+def pedir_lluvia(mensaje, minimo=0, maximo=1000):
     """Solicita un número y comprueba sus límites cuando corresponda."""
     while True:
         entrada = input(mensaje).strip().replace(",", ".")
@@ -82,10 +130,10 @@ def registrar_dato(datos):
     registro = {
         "fecha": pedir_fecha(),
         "zona": pedir_texto("Zona geográfica: "),
-        "temperatura": pedir_numero("Temperatura (°C): "),
-        "humedad": pedir_numero("Humedad (%): ", 0, 100),
-        "viento": pedir_numero("Velocidad del viento (km/h): ", 0),
-        "lluvia": pedir_numero("Lluvia (mm): ", 0),
+        "temperatura": pedir_temperatura("Temperatura (°C): "),
+        "humedad": pedir_humedad("Humedad (%): ", 0, 100),
+        "viento": pedir_viento("Velocidad del viento (km/h): ", 0),
+        "lluvia": pedir_lluvia("Lluvia (mm): ", 0),
     }
 
     datos.append(registro)
