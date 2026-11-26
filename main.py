@@ -1,4 +1,4 @@
-from datetime import datetime
+from validaciones import validar_fecha
 from almacenamiento import cargar_datos, guardar_datos, existe_duplicado
 
 
@@ -15,12 +15,9 @@ def pedir_fecha():
     """Solicita una fecha con formato AAAA-MM-DD."""
     while True:
         fecha = input("Fecha (AAAA-MM-DD): ").strip()
-        try:
-            datetime.strptime(fecha, "%Y-%m-%d")
+        if validar_fecha(fecha):
             return fecha
-        except ValueError:
-            print("Fecha no válida. Ejemplo correcto: 2026-11-24.")
-
+        print("Fecha no válida. Ejemplo correcto: 2026-11-24.")
 
 def pedir_numero(mensaje, minimo=None, maximo=None):
     """Solicita un número y comprueba sus límites cuando corresponda."""

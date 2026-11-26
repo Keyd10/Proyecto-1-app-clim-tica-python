@@ -13,3 +13,10 @@ def test_fecha_rechaza_formato_dia_mes_anio():
 def test_fecha_rechaza_mes_y_dia_sin_cero_inicial():
     assert validar_fecha("2026-1-2") is False
 
+def test_pedir_fecha_repite_hasta_recibir_formato_correcto(monkeypatch):
+    from main import pedir_fecha
+
+    respuestas = iter(["2026-1-2", "2026-01-02"])
+    monkeypatch.setattr("builtins.input", lambda mensaje: next(respuestas))
+
+    assert pedir_fecha() == "2026-01-02"
