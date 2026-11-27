@@ -1,0 +1,18 @@
+[
+    {
+        "fecha": "2025-01-20",
+        "zona": "Alcobendas",
+        "temperatura": 22.0,
+        "humedad": 10.0,
+        "viento": 150.0,
+        "lluvia": 0.0
+    },
+    {
+        "fecha": "2024-10-20",
+        "zona": "getafe",
+        "temperatura": 49.0,
+        "humedad": 10.0,
+        "viento": 251.0,
+        "lluvia": 102.0
+    }
+]
