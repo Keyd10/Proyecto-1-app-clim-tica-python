@@ -5,6 +5,7 @@ from pathlib import Path
 # Importamos las funciones de validación
 import validaciones
 
+
 # Archivo donde se guardan los registros meteorológicos
 ARCHIVO_DATOS = Path("data") / "datos_meteorologicos.json"
 
@@ -81,7 +82,26 @@ def pedir_numero(mensaje, funcion_validadora):
         if funcion_validadora(numero):
             return numero
 
-        print("El valor no es válido. Inténtalo de nuevo.")
+        if funcion_validadora == validaciones.validar_temperatura:
+            print("El valor de Temperaturano es válido. Inténtalo de nuevo entre {min} y {max}.".format(
+            min=validaciones.min_temp,
+            max=validaciones.max_temp
+            ))
+        elif funcion_validadora == validaciones.validar_humedad:
+            print("El valor de Humedad no es válido. Inténtalo de nuevo entre {min} y {max}.".format(
+            min=validaciones.min_humedad,
+            max=validaciones.max_humedad
+            ))
+        elif funcion_validadora == validaciones.validar_viento:
+            print("El valor de Velocidad del viento no es válido. Inténtalo de nuevo entre {min} y {max}.".format(
+            min=validaciones.min_viento,
+            max=validaciones.max_viento
+            ))
+        else:
+            print("El valor de Lluvia no es válido. Inténtalo de nuevo entre {min} y {max}.".format(
+                min=validaciones.min_lluvia,
+                max=validaciones.max_lluvia
+            ))
 
 
 def registrar_dato(datos):
