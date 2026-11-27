@@ -1,6 +1,9 @@
+
 import json
-from datetime import datetime
 from pathlib import Path
+
+# Importamos las funciones de validación
+import validaciones
 
 # Archivo donde se guardan los registros meteorológicos
 ARCHIVO_DATOS = Path("data") / "datos_meteorologicos.json"
@@ -30,97 +33,55 @@ def guardar_datos(datos):
     """Guarda todos los registros en el archivo JSON."""
     try:
         ARCHIVO_DATOS.parent.mkdir(parents=True, exist_ok=True)
+
         with ARCHIVO_DATOS.open("w", encoding="utf-8") as archivo:
             json.dump(datos, archivo, ensure_ascii=False, indent=4)
+
         return True
+
     except OSError as error:
         print(f"Error al guardar los datos: {error}")
         return False
 
 
-def pedir_texto(mensaje):
-    """Solicita un texto obligatorio."""
+def pedir_texto(mensaje, funcion_validadora):
+    """Solicita un texto y comprueba que sea válido."""
     while True:
         valor = input(mensaje).strip()
-        if valor:
+
+        if funcion_validadora(valor):
             return valor
-        print("El campo no puede estar vacío.")
+
+        print("El dato introducido no es válido. Inténtalo de nuevo.")
 
 
 def pedir_fecha():
-    """Solicita una fecha con formato AAAA-MM-DD."""
+    """Solicita una fecha y comprueba que sea válida."""
     while True:
         fecha = input("Fecha (AAAA-MM-DD): ").strip()
-        try:
-            datetime.strptime(fecha, "%Y-%m-%d")
+
+        if validaciones.validar_fecha(fecha):
             return fecha
-        except ValueError:
-            print("Fecha no válida. Ejemplo correcto: 2026-11-24.")
+
+        print("Fecha no válida. Ejemplo correcto: 2026-11-24.")
 
 
-def pedir_temperatura(mensaje, minimo=-60, maximo=60):
-    """Solicita un número y comprueba sus límites cuando corresponda."""
+def pedir_numero(mensaje, funcion_validadora):
+    """Solicita un número y comprueba que sea válido."""
     while True:
         entrada = input(mensaje).strip().replace(",", ".")
-        try:
-            numero = float(entrada)
-            if minimo is not None and numero < minimo:
-                print(f"El valor debe ser como mínimo {minimo}.")
-                continue
-            if maximo is not None and numero > maximo:
-                print(f"El valor debe ser como máximo {maximo}.")
-                continue
-            return numero
-        except ValueError:
-            print("Introduce un número válido.")
 
-def pedir_humedad(mensaje, minimo=0, maximo=100):
-    """Solicita un número y comprueba sus límites cuando corresponda."""
-    while True:
-        entrada = input(mensaje).strip().replace(",", ".")
         try:
             numero = float(entrada)
-            if minimo is not None and numero < minimo:
-                print(f"El valor debe ser como mínimo {minimo}.")
-                continue
-            if maximo is not None and numero > maximo:
-                print(f"El valor debe ser como máximo {maximo}.")
-                continue
-            return numero
-        except ValueError:
-            print("Introduce un número válido.")
 
-def pedir_viento(mensaje, minimo=0, maximo=300):
-    """Solicita un número y comprueba sus límites cuando corresponda."""
-    while True:
-        entrada = input(mensaje).strip().replace(",", ".")
-        try:
-            numero = float(entrada)
-            if minimo is not None and numero < minimo:
-                print(f"El valor debe ser como mínimo {minimo}.")
-                continue
-            if maximo is not None and numero > maximo:
-                print(f"El valor debe ser como máximo {maximo}.")
-                continue
-            return numero
         except ValueError:
             print("Introduce un número válido.")
+            continue
 
-def pedir_lluvia(mensaje, minimo=0, maximo=1000):
-    """Solicita un número y comprueba sus límites cuando corresponda."""
-    while True:
-        entrada = input(mensaje).strip().replace(",", ".")
-        try:
-            numero = float(entrada)
-            if minimo is not None and numero < minimo:
-                print(f"El valor debe ser como mínimo {minimo}.")
-                continue
-            if maximo is not None and numero > maximo:
-                print(f"El valor debe ser como máximo {maximo}.")
-                continue
+        if funcion_validadora(numero):
             return numero
-        except ValueError:
-            print("Introduce un número válido.")
+
+        print("El valor no es válido. Inténtalo de nuevo.")
 
 
 def registrar_dato(datos):
@@ -129,11 +90,11 @@ def registrar_dato(datos):
 
     registro = {
         "fecha": pedir_fecha(),
-        "zona": pedir_texto("Zona geográfica: "),
-        "temperatura": pedir_temperatura("Temperatura (°C): "),
-        "humedad": pedir_humedad("Humedad (%): ", 0, 100),
-        "viento": pedir_viento("Velocidad del viento (km/h): ", 0),
-        "lluvia": pedir_lluvia("Lluvia (mm): ", 0),
+        "zona": pedir_texto("Zona geográfica: ", validaciones.validar_zona),
+        "temperatura": pedir_numero("Temperatura (°C): ", validaciones.validar_temperatura),
+        "humedad": pedir_numero("Humedad (%): ", validaciones.validar_humedad),
+        "viento": pedir_numero("Velocidad del viento (km/h): ", validaciones.validar_viento),
+        "lluvia": pedir_numero("Lluvia (mm): ", validaciones.validar_lluvia),
     }
 
     datos.append(registro)
@@ -148,7 +109,11 @@ def registrar_dato(datos):
 def consultar_por_zona(datos):
     """Muestra los registros correspondientes a una zona."""
     print("\n--- Consultar datos por zona ---")
-    zona_buscada = pedir_texto("Introduce la zona que quieres consultar: ").casefold()
+
+    zona_buscada = pedir_texto(
+        "Introduce la zona que quieres consultar: ",
+        validaciones.validar_zona
+    ).casefold()
 
     resultados = [
         registro for registro in datos
@@ -200,13 +165,17 @@ def main():
 
         if opcion == "1":
             registrar_dato(datos)
+
         elif opcion == "2":
             consultar_por_zona(datos)
+
         elif opcion == "3":
             consultar_historico(datos)
+
         elif opcion == "4":
             print("Aplicación finalizada. ¡Hasta pronto!")
             break
+
         else:
             print("Opción no válida. Selecciona 1, 2, 3 o 4.")
 
