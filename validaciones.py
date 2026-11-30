@@ -1,39 +1,43 @@
 """Comprueba que los datos de una medición climática sean válidos."""
+
 from datetime import date
 
+
+def _validar_rango(valor, minimo, maximo):
+    """Comprueba el tipo y el intervalo cerrado de una medición."""
+    # La comparación también excluye NaN y los infinitos.
+    return (
+        isinstance(valor, (int, float))
+        and not isinstance(valor, bool)
+        and minimo <= valor <= maximo
+    )
+
+
 def validar_humedad(humedad):
-    """Valida que la humedad esté entre 0 y 100."""
-    return (
-        isinstance(humedad, (int, float))
-        and not isinstance(humedad, bool)
-        and 0 <= humedad <= 100
-    )
+    """Acepta humedad entre 0 y 100 %, ambos incluidos."""
+    return _validar_rango(humedad, 0, 100)
+
+
 def validar_lluvia(lluvia):
-    """Acepta entre 0 y 100 mm de lluvia por registro, ambos incluidos."""
-    return (
-        isinstance(lluvia, (int, float))
-        and not isinstance(lluvia, bool)
-        and 0 <= lluvia <= 100
-    )
+    """Acepta entre 0 y 100 mm de lluvia, ambos incluidos."""
+    return _validar_rango(lluvia, 0, 100)
 
 
 def validar_viento(viento):
-    """Acepta velocidades de viento entre 0 y 250 km/h, ambos incluidos."""
-    return (
-        isinstance(viento, (int, float))
-        and not isinstance(viento, bool)
-        and 0 <= viento <= 250
-    )
+    """Acepta viento entre 0 y 250 km/h, ambos incluidos."""
+    return _validar_rango(viento, 0, 250)
+
+
 def validar_temperatura(temperatura):
-    """Valida una temperatura entre -20 y 50 °C, ambos incluidos."""
-    return (
-        isinstance(temperatura, (int, float))
-        and not isinstance(temperatura, bool)
-        and -20 <= temperatura <= 50
-    )
+    """Acepta temperaturas entre -20 y 50 °C, ambos incluidos."""
+    return _validar_rango(temperatura, -20, 50)
+
+
 def validar_zona(zona):
     """Valida que la zona geográfica no esté vacía."""
-    return isinstance(zona, str) and len(zona.strip()) > 0
+    return isinstance(zona, str) and bool(zona.strip())
+
+
 def validar_fecha(fecha):
     """Comprueba que la fecha exista y tenga el formato YYYY-MM-DD."""
     if not isinstance(fecha, str):

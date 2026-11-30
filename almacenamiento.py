@@ -1,5 +1,6 @@
 import json
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 
 # Ruta independiente del directorio de trabajo
 ARCHIVO_DATOS = (
@@ -38,20 +39,26 @@ def cargar_datos():
 
 def guardar_datos(datos):
     """Guarda los registros mediante escritura atómica."""
-    archivo_temporal = ARCHIVO_DATOS.with_suffix(".tmp")
+    archivo_temporal = None
 
     try:
-        ARCHIVO_DATOS.parent.mkdir(
-            parents=True, exist_ok=True
-        )
+        ARCHIVO_DATOS.parent.mkdir(parents=True, exist_ok=True)
 
-        with archivo_temporal.open("w", encoding="utf-8") as archivo:
+        with NamedTemporaryFile(
+            mode="w",
+            encoding="utf-8",
+            dir=ARCHIVO_DATOS.parent,
+            prefix=f".{ARCHIVO_DATOS.name}.",
+            suffix=".tmp",
+            delete=False,
+        ) as archivo:
+            archivo_temporal = Path(archivo.name)
             json.dump(
                 datos,
                 archivo,
                 ensure_ascii=False,
                 indent=4,
-                allow_nan=False
+                allow_nan=False,
             )
 
         archivo_temporal.replace(ARCHIVO_DATOS)
@@ -63,38 +70,45 @@ def guardar_datos(datos):
 
     finally:
         try:
-            archivo_temporal.unlink(missing_ok=True)
+            if archivo_temporal is not None:
+                archivo_temporal.unlink(missing_ok=True)
         except OSError:
             pass
 
 
+def _normalizar_zona(zona):
+    return zona.strip().casefold()
+
+
+def _clave_registro(fecha, zona):
+    return fecha.strip(), _normalizar_zona(zona)
+
+
 def existe_duplicado(datos, fecha, zona):
     """Comprueba si ya existe un registro con esa fecha y zona."""
-    zona_normalizada = zona.strip().casefold()
-
-    for registro in datos:
-        if (
-            registro.get("fecha") == fecha
-            and registro.get("zona", "").strip().casefold()
-            == zona_normalizada
-        ):
-            return True
-
-    return False
+    clave = _clave_registro(fecha, zona)
+    return any(
+        _clave_registro(registro.get("fecha", ""), registro.get("zona", "")) == clave
+        for registro in datos
+    )
 
 
 class RegistroDuplicadoError(ValueError):
     """Ya existe una medición para la fecha y la zona indicadas."""
 
 
-def agregar_registro(datos, registro):
-    """Guarda una nueva medición y actualiza la lista si se guardó."""
+def _comprobar_duplicado(datos, registro):
     fecha = registro["fecha"]
     zona = registro["zona"]
     if existe_duplicado(datos, fecha, zona):
         raise RegistroDuplicadoError(
             f"Ya existe un registro para {fecha} en la zona {zona}."
         )
+
+
+def agregar_registro(datos, registro):
+    """Guarda una nueva medición y actualiza la lista si se guardó."""
+    _comprobar_duplicado(datos, registro)
 
     if guardar_datos([*datos, registro]):
         datos.append(registro)
@@ -104,8 +118,16 @@ def agregar_registro(datos, registro):
 
 def modificar_registro(datos, indice, campo, nuevo_valor):
     """Guarda el campo editado y actualiza la lista si se guardó."""
-    registro = datos[indice].copy()
+    anterior = datos[indice]
+    registro = anterior.copy()
     registro[campo] = nuevo_valor
+    if campo in ("fecha", "zona") and _clave_registro(
+        registro["fecha"], registro["zona"]
+    ) != _clave_registro(anterior["fecha"], anterior["zona"]):
+        otros_registros = datos.copy()
+        otros_registros.pop(indice)
+        _comprobar_duplicado(otros_registros, registro)
+
     datos_actualizados = datos.copy()
     datos_actualizados[indice] = registro
 
@@ -127,9 +149,9 @@ def borrar_registro(datos, indice):
 
 
 def filtrar_por_zona(datos, zona):
-    """Devuelve las mediciones de la zona sin distinguir mayúsculas."""
-    zona_buscada = zona.casefold()
+    """Devuelve las mediciones de la zona ignorando mayúsculas y espacios extremos."""
+    zona_buscada = _normalizar_zona(zona)
     return [
         registro for registro in datos
-        if registro.get("zona", "").casefold() == zona_buscada
+        if _normalizar_zona(registro.get("zona", "")) == zona_buscada
     ]

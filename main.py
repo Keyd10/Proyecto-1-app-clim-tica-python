@@ -1,8 +1,12 @@
-import validaciones
 import almacenamiento
+import validaciones
 
 
-def pedir_texto(mensaje, funcion_validadora):
+def pedir_texto(
+    mensaje,
+    funcion_validadora,
+    mensaje_error="El dato introducido no es válido. Inténtalo de nuevo.",
+):
     """Solicita un texto y comprueba que sea válido."""
     while True:
         valor = input(mensaje).strip()
@@ -10,18 +14,16 @@ def pedir_texto(mensaje, funcion_validadora):
         if funcion_validadora(valor):
             return valor
 
-        print("El dato introducido no es válido. Inténtalo de nuevo.")
+        print(mensaje_error)
 
 
 def pedir_fecha():
     """Solicita una fecha y comprueba que sea válida."""
-    while True:
-        fecha = input("Fecha (AAAA-MM-DD): ").strip()
-
-        if validaciones.validar_fecha(fecha):
-            return fecha
-
-        print("Fecha no válida. Ejemplo correcto: 2026-11-24.")
+    return pedir_texto(
+        "Fecha (AAAA-MM-DD): ",
+        validaciones.validar_fecha,
+        "Fecha no válida. Ejemplo correcto: 2026-11-24.",
+    )
 
 
 def pedir_numero(mensaje, funcion_validadora):
@@ -163,7 +165,13 @@ def solicitar_modificacion(datos):
         print("Opción no válida.")
         return
 
-    if almacenamiento.modificar_registro(datos, indice, campo, nuevo_valor):
+    try:
+        guardado = almacenamiento.modificar_registro(datos, indice, campo, nuevo_valor)
+    except almacenamiento.RegistroDuplicadoError as error:
+        print(error)
+        return
+
+    if guardado:
         print("Registro modificado correctamente.")
     else:
         print("No se pudieron guardar los cambios. Se conserva el registro anterior.")
@@ -209,7 +217,6 @@ def mostrar_menu():
     print("==========================================")
 
 
-
 def main():
     """Función principal: controla el menú de la aplicación."""
     try:
@@ -243,7 +250,6 @@ def main():
 
         else:
             print("Opción no válida. Selecciona una opción del 1 al 6.")
-
 
 
 if __name__ == "__main__":
