@@ -1,6 +1,5 @@
 """Comprueba que los datos de una medición climática sean válidos."""
 from datetime import date
-from math import isfinite
 
 min_temp = -50
 max_temp = 60   
@@ -19,20 +18,20 @@ def validar_humedad(humedad):
         and min_humedad <= humedad <= max_humedad
     )
 def validar_lluvia(lluvia):
-    """Valida que la lluvia sea un valor no negativo."""
+    """Acepta entre 0 y 100 mm de lluvia por registro, ambos incluidos."""
     return (
         isinstance(lluvia, (int, float))
         and not isinstance(lluvia, bool)
-        and lluvia >= min_lluvia
-        and (isinstance(lluvia, int) or isfinite(lluvia))
+        and 0 <= lluvia <= 100
     )
+
+
 def validar_viento(viento):
-    """Valida que la velocidad del viento sea un valor no negativo."""
+    """Acepta velocidades de viento entre 0 y 250 km/h, ambos incluidos."""
     return (
         isinstance(viento, (int, float))
         and not isinstance(viento, bool)
-        and viento >= min_viento
-        and (isinstance(viento, int) or isfinite(viento))
+        and 0 <= viento <= 250
     )
 def validar_temperatura(temperatura):
     """Valida una temperatura entre -20 y 50 °C, ambos incluidos."""
