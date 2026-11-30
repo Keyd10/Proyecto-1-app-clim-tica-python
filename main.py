@@ -1,47 +1,5 @@
-
-import json
-from pathlib import Path
-
-# Importamos las funciones de validación
 import validaciones
-
-# Archivo donde se guardan los registros meteorológicos
-ARCHIVO_DATOS = Path("data") / "datos_meteorologicos.json"
-
-
-def cargar_datos():
-    """Carga los registros existentes. Si el archivo no existe, devuelve una lista vacía."""
-    if not ARCHIVO_DATOS.exists():
-        return []
-
-    try:
-        with ARCHIVO_DATOS.open("r", encoding="utf-8") as archivo:
-            datos = json.load(archivo)
-
-        if not isinstance(datos, list):
-            print("Aviso: el archivo JSON no contiene una lista. Se iniciará vacío.")
-            return []
-
-        return datos
-
-    except (json.JSONDecodeError, OSError) as error:
-        print(f"No se pudieron leer los datos: {error}")
-        return []
-
-
-def guardar_datos(datos):
-    """Guarda todos los registros en el archivo JSON."""
-    try:
-        ARCHIVO_DATOS.parent.mkdir(parents=True, exist_ok=True)
-
-        with ARCHIVO_DATOS.open("w", encoding="utf-8") as archivo:
-            json.dump(datos, archivo, ensure_ascii=False, indent=4)
-
-        return True
-
-    except OSError as error:
-        print(f"Error al guardar los datos: {error}")
-        return False
+import almacenamiento
 
 
 def pedir_texto(mensaje, funcion_validadora):
@@ -97,13 +55,11 @@ def registrar_dato(datos):
         "lluvia": pedir_numero("Lluvia (mm): ", validaciones.validar_lluvia),
     }
 
-    datos.append(registro)
-
-    if guardar_datos(datos):
-        print("Registro guardado correctamente.")
-    else:
-        # Evita dejar en memoria un registro que no se ha podido guardar.
-        datos.pop()
+    try:
+        if almacenamiento.agregar_registro(datos, registro):
+            print("Registro guardado correctamente.")
+    except almacenamiento.RegistroDuplicadoError as error:
+        print(error)
 
 
 def consultar_por_zona(datos):
@@ -113,14 +69,8 @@ def consultar_por_zona(datos):
     zona_buscada = pedir_texto(
         "Introduce la zona que quieres consultar: ",
         validaciones.validar_zona
-    ).casefold()
-
-    resultados = [
-        registro for registro in datos
-        if registro.get("zona", "").casefold() == zona_buscada
-    ]
-
-    mostrar_registros(resultados)
+    )
+    mostrar_registros(almacenamiento.filtrar_por_zona(datos, zona_buscada))
 
 
 def consultar_historico(datos):
@@ -166,7 +116,7 @@ def seleccionar_registro(datos):
             print("Debes introducir un número entero.")
 
 
-def modificar_registro(datos):
+def solicitar_modificacion(datos):
     """Permite modificar un campo de un registro y guardar los cambios."""
     print("\n--- Modificar registro ---")
 
@@ -174,8 +124,6 @@ def modificar_registro(datos):
 
     if indice is None:
         return
-
-    registro_anterior = datos[indice].copy()
 
     print("\n¿Qué dato quieres modificar?")
     print("1. Fecha")
@@ -192,40 +140,37 @@ def modificar_registro(datos):
         campo = "fecha"
 
     elif opcion == "2":
-        nuevo_valor = pedir_texto("Nueva zona geográfica: ", validar_zona)
+        nuevo_valor = pedir_texto("Nueva zona geográfica: ", validaciones.validar_zona)
         campo = "zona"
 
     elif opcion == "3":
-        nuevo_valor = pedir_numero("Nueva temperatura (°C): ", validar_temperatura)
+        nuevo_valor = pedir_numero("Nueva temperatura (°C): ", validaciones.validar_temperatura)
         campo = "temperatura"
 
     elif opcion == "4":
-        nuevo_valor = pedir_numero("Nueva humedad (%): ", validar_humedad)
+        nuevo_valor = pedir_numero("Nueva humedad (%): ", validaciones.validar_humedad)
         campo = "humedad"
 
     elif opcion == "5":
-        nuevo_valor = pedir_numero("Nueva velocidad del viento (km/h): ", validar_viento)
+        nuevo_valor = pedir_numero("Nueva velocidad del viento (km/h): ", validaciones.validar_viento)
         campo = "viento"
 
     elif opcion == "6":
-        nuevo_valor = pedir_numero("Nueva lluvia (mm): ", validar_lluvia)
+        nuevo_valor = pedir_numero("Nueva lluvia (mm): ", validaciones.validar_lluvia)
         campo = "lluvia"
 
     else:
         print("Opción no válida.")
         return
 
-    datos[indice][campo] = nuevo_valor
-
-    if guardar_datos(datos):
+    if almacenamiento.modificar_registro(datos, indice, campo, nuevo_valor):
         print("Registro modificado correctamente.")
     else:
-        datos[indice] = registro_anterior
-        print("No se pudieron guardar los cambios. Se ha recuperado el registro anterior.")
+        print("No se pudieron guardar los cambios. Se conserva el registro anterior.")
 
 
-def borrar_registro(datos):
-    """Permite borrar un registro del archivo JSON."""
+def solicitar_borrado(datos):
+    """Pide confirmación antes de borrar el registro seleccionado."""
     print("\n--- Borrar registro ---")
 
     indice = seleccionar_registro(datos)
@@ -246,14 +191,10 @@ def borrar_registro(datos):
         print("Operación cancelada.")
         return
 
-    registro_eliminado = datos.pop(indice)
-
-    if guardar_datos(datos):
+    if almacenamiento.borrar_registro(datos, indice):
         print("Registro eliminado correctamente.")
     else:
-        datos.insert(indice, registro_eliminado)
-        print("No se pudo guardar el borrado. Se ha recuperado el registro.")
-
+        print("No se pudo guardar el borrado. Se conserva el registro.")
 
 
 def mostrar_menu():
@@ -271,7 +212,11 @@ def mostrar_menu():
 
 def main():
     """Función principal: controla el menú de la aplicación."""
-    datos = cargar_datos()
+    try:
+        datos = almacenamiento.cargar_datos()
+    except (OSError, ValueError) as error:
+        print(f"No se pudieron cargar los datos: {error}")
+        returnc
 
     while True:
         mostrar_menu()
@@ -287,10 +232,10 @@ def main():
             consultar_historico(datos)
 
         elif opcion == "4":
-            modificar_registro(datos)
+            solicitar_modificacion(datos)
 
         elif opcion == "5":
-            borrar_registro(datos)
+            solicitar_borrado(datos)
 
         elif opcion == "6":
             print("Aplicación finalizada. ¡Hasta pronto!")

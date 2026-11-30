@@ -81,3 +81,55 @@ def existe_duplicado(datos, fecha, zona):
             return True
 
     return False
+
+
+class RegistroDuplicadoError(ValueError):
+    """Ya existe una medición para la fecha y la zona indicadas."""
+
+
+def agregar_registro(datos, registro):
+    """Guarda una nueva medición y actualiza la lista si se guardó."""
+    fecha = registro["fecha"]
+    zona = registro["zona"]
+    if existe_duplicado(datos, fecha, zona):
+        raise RegistroDuplicadoError(
+            f"Ya existe un registro para {fecha} en la zona {zona}."
+        )
+
+    if guardar_datos([*datos, registro]):
+        datos.append(registro)
+        return True
+    return False
+
+
+def modificar_registro(datos, indice, campo, nuevo_valor):
+    """Guarda el campo editado y actualiza la lista si se guardó."""
+    registro = datos[indice].copy()
+    registro[campo] = nuevo_valor
+    datos_actualizados = datos.copy()
+    datos_actualizados[indice] = registro
+
+    if guardar_datos(datos_actualizados):
+        datos[indice] = registro
+        return True
+    return False
+
+
+def borrar_registro(datos, indice):
+    """Guarda el borrado y actualiza la lista si se guardó."""
+    datos_actualizados = datos.copy()
+    datos_actualizados.pop(indice)
+
+    if guardar_datos(datos_actualizados):
+        datos.pop(indice)
+        return True
+    return False
+
+
+def filtrar_por_zona(datos, zona):
+    """Devuelve las mediciones de la zona sin distinguir mayúsculas."""
+    zona_buscada = zona.casefold()
+    return [
+        registro for registro in datos
+        if registro.get("zona", "").casefold() == zona_buscada
+    ]
