@@ -1,6 +1,52 @@
 import validaciones
 import almacenamiento
 
+import json
+from pathlib import Path
+from openmeteo import (obtener_datos_openmeteo,mostrar_datos_openmeteo)
+
+# Importamos las funciones de validación
+import validaciones
+
+
+# Archivo donde se guardan los registros meteorológicos
+ARCHIVO_DATOS = Path("data") / "datos_meteorologicos.json"
+
+
+def cargar_datos():
+    """Carga los registros existentes. Si el archivo no existe, devuelve una lista vacía."""
+    if not ARCHIVO_DATOS.exists():
+        return []
+
+    try:
+        with ARCHIVO_DATOS.open("r", encoding="utf-8") as archivo:
+            datos = json.load(archivo)
+
+        if not isinstance(datos, list):
+            print("Aviso: el archivo JSON no contiene una lista. Se iniciará vacío.")
+            return []
+
+        return datos
+
+    except (json.JSONDecodeError, OSError) as error:
+        print(f"No se pudieron leer los datos: {error}")
+        return []
+
+
+def guardar_datos(datos):
+    """Guarda todos los registros en el archivo JSON."""
+    try:
+        ARCHIVO_DATOS.parent.mkdir(parents=True, exist_ok=True)
+
+        with ARCHIVO_DATOS.open("w", encoding="utf-8") as archivo:
+            json.dump(datos, archivo, ensure_ascii=False, indent=4)
+
+        return True
+
+    except OSError as error:
+        print(f"Error al guardar los datos: {error}")
+        return False
+
 
 def pedir_texto(mensaje, funcion_validadora):
     """Solicita un texto y comprueba que sea válido."""
@@ -39,7 +85,26 @@ def pedir_numero(mensaje, funcion_validadora):
         if funcion_validadora(numero):
             return numero
 
-        print("El valor no es válido. Inténtalo de nuevo.")
+        if funcion_validadora == validaciones.validar_temperatura:
+            print("El valor de Temperaturano es válido. Inténtalo de nuevo entre {min} y {max}.".format(
+            min=validaciones.min_temp,
+            max=validaciones.max_temp
+            ))
+        elif funcion_validadora == validaciones.validar_humedad:
+            print("El valor de Humedad no es válido. Inténtalo de nuevo entre {min} y {max}.".format(
+            min=validaciones.min_humedad,
+            max=validaciones.max_humedad
+            ))
+        elif funcion_validadora == validaciones.validar_viento:
+            print("El valor de Velocidad del viento no es válido. Inténtalo de nuevo entre {min} y {max}.".format(
+            min=validaciones.min_viento,
+            max=validaciones.max_viento
+            ))
+        else:
+            print("El valor de Lluvia no es válido. Inténtalo de nuevo entre {min} y {max}.".format(
+                min=validaciones.min_lluvia,
+                max=validaciones.max_lluvia
+            ))
 
 
 def registrar_dato(datos):
@@ -195,17 +260,38 @@ def solicitar_borrado(datos):
         print("Registro eliminado correctamente.")
     else:
         print("No se pudo guardar el borrado. Se conserva el registro.")
+        datos.insert(indice, registro_eliminado)
+        print("No se pudo guardar el borrado. Se ha recuperado el registro.")
 
+def consultar_openmeteo():
+    print("\n--- Consulta histórica Open-Meteo ---")
+
+    ciudad = pedir_texto(
+        "Zona geográfica: ",
+        validaciones.validar_zona
+    )
+
+    fecha_inicio = pedir_fecha()
+    fecha_fin = pedir_fecha()
+
+    datos = obtener_datos_openmeteo(
+        ciudad,
+        fecha_inicio,
+        fecha_fin
+    )
+
+    mostrar_datos_openmeteo(datos, ciudad)
 
 def mostrar_menu():
     """Presenta las opciones disponibles."""
     print("\n========== APLICACIÓN CLIMÁTICA ==========")
     print("1. Registrar datos meteorológicos")
     print("2. Consultar datos por zona")
-    print("3. Consultar histórico")
-    print("4. Modificar un registro")
-    print("5. Borrar un registro")
-    print("6. Salir")
+    print("3. Consultar histórico local")
+    print("4. Consultar histórico Open-Meteo")
+    print("5. Modificar un registro")
+    print("6. Borrar un registro")
+    print("7. Salir")
     print("==========================================")
 
 
@@ -236,8 +322,15 @@ def main():
 
         elif opcion == "5":
             solicitar_borrado(datos)
+            consultar_openmeteo()
+
+        elif opcion == "5":
+            modificar_registro(datos)
 
         elif opcion == "6":
+            borrar_registro(datos)
+
+        elif opcion == "7":
             print("Aplicación finalizada. ¡Hasta pronto!")
             break
 
