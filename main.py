@@ -216,7 +216,7 @@ def main():
         datos = almacenamiento.cargar_datos()
     except (OSError, ValueError) as error:
         print(f"No se pudieron cargar los datos: {error}")
-        returnc
+        return
 
     while True:
         mostrar_menu()
