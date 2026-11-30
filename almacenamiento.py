@@ -81,3 +81,41 @@ def existe_duplicado(datos, fecha, zona):
             return True
 
     return False
+RANGOS_METEOROLOGICOS = {
+    "temperatura": (-20.0, 50.0, "°C"),
+    "humedad": (0.0, 100.0, "%"),
+    "viento": (0.0, 150.0, "km/h"),
+    "lluvia": (0.0, None, "mm"),
+}
+
+
+def formatear_error_validacion(campo: str, valor=None, motivo: str = "rango") -> str:
+    """Devuelve un mensaje explicando el error y el rango o formato válido."""
+    campo_limpio = campo.strip().lower()
+
+    if campo_limpio in RANGOS_METEOROLOGICOS:
+        minimo, maximo, unidad = RANGOS_METEOROLOGICOS[campo_limpio]
+        rango_texto = (
+            f"entre {minimo} y {maximo} {unidad}"
+            if maximo is not None
+            else f"mayor o igual que {minimo} {unidad}"
+        )
+        if motivo == "tipo":
+            return f"'{campo_limpio}' debe ser un número (rango válido: {rango_texto})."
+        actual = f" ({valor} {unidad})" if valor is not None else ""
+        return f"'{campo_limpio}'{actual} fuera de rango. Debe estar {rango_texto}."
+
+    if campo_limpio == "fecha":
+        return "La 'fecha' debe tener formato AAAA-MM-DD (ej. 2026-11-27)."
+
+    if campo_limpio == "zona":
+        return "La 'zona' no puede estar vacía."
+
+    return f"Valor no válido en '{campo}'. Revísalo e inténtalo de nuevo."
+
+
+def mostrar_error_y_preparar_reintento(mensaje: str) -> str:
+    """Muestra el error en pantalla e indica que se puede reintentar."""
+    print(f"\n[ERROR] {mensaje}")
+    print("Vuelve a introducir el dato para continuar.\n")
+    return mensaje

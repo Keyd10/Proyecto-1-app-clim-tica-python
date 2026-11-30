@@ -1,6 +1,7 @@
 
 import json
 from pathlib import Path
+from openmeteo import (obtener_datos_openmeteo,mostrar_datos_openmeteo)
 
 # Importamos las funciones de validación
 import validaciones
@@ -254,17 +255,35 @@ def borrar_registro(datos):
         datos.insert(indice, registro_eliminado)
         print("No se pudo guardar el borrado. Se ha recuperado el registro.")
 
+def consultar_openmeteo():
+    print("\n--- Consulta histórica Open-Meteo ---")
 
+    ciudad = pedir_texto(
+        "Zona geográfica: ",
+        validaciones.validar_zona
+    )
+
+    fecha_inicio = pedir_fecha()
+    fecha_fin = pedir_fecha()
+
+    datos = obtener_datos_openmeteo(
+        ciudad,
+        fecha_inicio,
+        fecha_fin
+    )
+
+    mostrar_datos_openmeteo(datos, ciudad)
 
 def mostrar_menu():
     """Presenta las opciones disponibles."""
     print("\n========== APLICACIÓN CLIMÁTICA ==========")
     print("1. Registrar datos meteorológicos")
     print("2. Consultar datos por zona")
-    print("3. Consultar histórico")
-    print("4. Modificar un registro")
-    print("5. Borrar un registro")
-    print("6. Salir")
+    print("3. Consultar histórico local")
+    print("4. Consultar histórico Open-Meteo")
+    print("5. Modificar un registro")
+    print("6. Borrar un registro")
+    print("7. Salir")
     print("==========================================")
 
 
@@ -287,12 +306,15 @@ def main():
             consultar_historico(datos)
 
         elif opcion == "4":
-            modificar_registro(datos)
+            consultar_openmeteo()
 
         elif opcion == "5":
-            borrar_registro(datos)
+            modificar_registro(datos)
 
         elif opcion == "6":
+            borrar_registro(datos)
+
+        elif opcion == "7":
             print("Aplicación finalizada. ¡Hasta pronto!")
             break
 
