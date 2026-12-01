@@ -5,7 +5,7 @@ import almacenamiento
 import validaciones
 
 # Segundos que dura la carga simulada del histórico (0 para desactivarla)
-SEGUNDOS_CARGA = 3
+SEGUNDOS_CARGA = 1
 
 # campo -> (etiqueta del prompt, función validadora o None si es especial)
 CAMPOS_NUMERICOS = {
