@@ -1,6 +1,7 @@
 """Comprueba que los datos de una medición climática sean válidos."""
 from datetime import date
 import math
+import re
 
 # Rangos válidos (mínimo, máximo), ambos incluidos. Se definen en un solo
 # sitio para que código, mensajes y tests no se contradigan.
@@ -47,8 +48,17 @@ def validar_temperatura(temperatura):
 
 
 def validar_zona(zona):
-    """Valida que la zona geográfica sea un texto no vacío."""
-    return isinstance(zona, str) and len(zona.strip()) > 0
+    """Acepta zonas con el formato 'Sector III', del I al MMMCMXCIX."""
+    if not isinstance(zona, str):
+        return False
+
+    etiqueta, _, numero = zona.strip().partition(" ")
+
+    if etiqueta.lower() != "sector" or not numero:
+        return False
+
+    patron_romano = r"M{0,3}(CM|CD|D?C{0,3})(XC|XL|L?X{0,3})(IX|IV|V?I{0,3})"
+    return re.fullmatch(patron_romano, numero, re.IGNORECASE | re.ASCII) is not None
 
 
 def validar_fecha(fecha):
