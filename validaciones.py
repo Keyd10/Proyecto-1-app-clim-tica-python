@@ -5,10 +5,10 @@ import math
 # Rangos válidos (mínimo, máximo), ambos incluidos. Se definen en un solo
 # sitio para que código, mensajes y tests no se contradigan.
 RANGOS = {
-    "temperatura": (-20, 50),  # °C
+    "temperatura": (-50, 50),  # °C
     "humedad": (0, 100),       # %
     "viento": (0, 250),        # km/h
-    "lluvia": (0, 100),        # mm
+    "lluvia": (0, 800),        # mm
 }
 
 
