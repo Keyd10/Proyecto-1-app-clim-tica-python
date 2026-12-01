@@ -40,9 +40,7 @@ def pedir_fecha():
 
         print("Fecha no válida. Ejemplo correcto: 2026-11-24.")
 
-
-def pedir_numero(mensaje, funcion_validadora):
-    """Solicita un número y comprueba que sea válido."""
+def pedir_numero(mensaje, funcion_validadora, campo):
     while True:
         entrada = input(mensaje).strip().replace(",", ".")
 
@@ -55,7 +53,10 @@ def pedir_numero(mensaje, funcion_validadora):
         if funcion_validadora(numero):
             return numero
 
-        print("El valor no es válido. Inténtalo de nuevo.")
+        minimo, maximo = validaciones.RANGOS[campo]
+        print(
+            f"Valor no válido. Debe estar entre {minimo} y {maximo}."
+        )
 
 
 def pedir_zona(prefijo=""):
@@ -70,7 +71,7 @@ def pedir_campo(campo):
     if campo == "zona":
         return pedir_zona("Nueva ")
     etiqueta, validador = CAMPOS_NUMERICOS[campo]
-    return pedir_numero(f"Nuevo valor de {etiqueta}: ", validador)
+    return pedir_numero(f"Nuevo valor de {etiqueta}: ", validador, campo)
 
 
 def registrar_dato(datos):
@@ -87,7 +88,7 @@ def registrar_dato(datos):
 
     registro: dict[str, str | float] = {"fecha": fecha, "zona": zona}
     for campo, (etiqueta, validador) in CAMPOS_NUMERICOS.items():
-        registro[campo] = pedir_numero(f"{etiqueta}: ", validador)
+        registro[campo] = pedir_numero(f"{etiqueta}: ", validador, campo)
 
     try:
         if almacenamiento.agregar_registro(datos, registro):
