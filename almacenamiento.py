@@ -1,264 +1,175 @@
-"""Interfaz de consola para la aplicación meteorológica."""
-import time
+"""Gestión de persistencia JSON y operaciones sobre registros meteorológicos."""
+import json
+from pathlib import Path
 
-import almacenamiento
-import validaciones
-
-# Segundos que dura la carga simulada del histórico (0 para desactivarla)
-SEGUNDOS_CARGA = 3
-
-# campo -> (etiqueta del prompt, función validadora o None si es especial)
-CAMPOS_NUMERICOS = {
-    "temperatura": ("Temperatura (°C)", validaciones.validar_temperatura),
-    "humedad": ("Humedad (%)", validaciones.validar_humedad),
-    "viento": ("Velocidad del viento (km/h)", validaciones.validar_viento),
-    "lluvia": ("Lluvia (mm)", validaciones.validar_lluvia),
-}
-
-# Orden del menú de modificación
-CAMPOS_MENU = ["fecha", "zona", *CAMPOS_NUMERICOS]
+# Ruta independiente del directorio de trabajo
+ARCHIVO_DATOS = (
+    Path(__file__).resolve().parent
+    / "data"
+    / "datos_meteorologicos.json"
+)
 
 
-def pedir_texto(mensaje, funcion_validadora):
-    """Solicita un texto y comprueba que sea válido."""
-    while True:
-        valor = input(mensaje).strip()
-
-        if funcion_validadora(valor):
-            return valor
-
-        print("El dato introducido no es válido. Inténtalo de nuevo.")
+CAMPOS = ("fecha", "zona", "temperatura", "humedad", "viento", "lluvia")
 
 
-def pedir_fecha():
-    """Solicita una fecha y comprueba que sea válida."""
-    while True:
-        fecha = input("Fecha (AAAA-MM-DD): ").strip()
-
-        if validaciones.validar_fecha(fecha):
-            return fecha
-
-        print("Fecha no válida. Ejemplo correcto: 2026-11-24.")
+class RegistroDuplicadoError(ValueError):
+    """Se lanza cuando ya existe una medición para la misma fecha y zona."""
 
 
-def pedir_numero(mensaje, funcion_validadora):
-    """Solicita un número y comprueba que sea válido."""
-    while True:
-        entrada = input(mensaje).strip().replace(",", ".")
+def _normalizar_texto(texto):
+    """Normaliza cadenas para comparaciones sin espacios ni mayúsculas."""
+    return texto.strip().casefold()
 
+
+def cargar_datos():
+    """Carga los registros existentes.
+
+    Devuelve una lista vacía si el archivo no existe.
+    Si el archivo es inválido o está corrupto, lanza ValueError.
+    """
+    try:
+        with ARCHIVO_DATOS.open("r", encoding="utf-8") as archivo:
+            datos = json.load(archivo)
+    except FileNotFoundError:
+        return []
+    except json.JSONDecodeError as error:
+        raise ValueError("El archivo JSON contiene datos corruptos.") from error
+
+    if not isinstance(datos, list):
+        raise ValueError("El JSON debe contener una lista.")
+
+    for registro in datos:
+        if (
+            not isinstance(registro, dict)
+            or not isinstance(registro.get("fecha"), str)
+            or not isinstance(registro.get("zona"), str)
+        ):
+            raise ValueError("El JSON contiene registros inválidos.")
+
+    return datos
+
+
+def guardar_datos(datos):
+    """Guarda los registros mediante escritura atómica."""
+    archivo_temporal = ARCHIVO_DATOS.with_suffix(".tmp")
+
+    try:
+        ARCHIVO_DATOS.parent.mkdir(parents=True, exist_ok=True)
+
+        with archivo_temporal.open("w", encoding="utf-8") as archivo:
+            json.dump(
+                datos,
+                archivo,
+                ensure_ascii=False,
+                indent=4,
+                allow_nan=False,
+            )
+
+        archivo_temporal.replace(ARCHIVO_DATOS)
+        return True
+
+    except (OSError, TypeError, ValueError) as error:
+        print(f"Error al guardar los datos: {error}")
+        return False
+
+    finally:
         try:
-            numero = float(entrada)
-        except ValueError:
-            print("Introduce un número válido.")
+            archivo_temporal.unlink(missing_ok=True)
+        except OSError:
+            pass
+
+
+def existe_duplicado(datos, fecha, zona, excluir_indice=None):
+    """Comprueba si ya existe un registro con esa fecha y zona."""
+    fecha_normalizada = fecha.strip() if isinstance(fecha, str) else fecha
+    zona_normalizada = _normalizar_texto(zona) if isinstance(zona, str) else ""
+
+    for indice, registro in enumerate(datos):
+        if excluir_indice is not None and indice == excluir_indice:
             continue
 
-        if funcion_validadora(numero):
-            return numero
+        fecha_registro = registro.get("fecha")
+        if isinstance(fecha_registro, str):
+            fecha_registro = fecha_registro.strip()
 
-        print("El valor no es válido. Inténtalo de nuevo.")
+        zona_registro = _normalizar_texto(registro.get("zona", ""))
 
+        if fecha_registro == fecha_normalizada and zona_registro == zona_normalizada:
+            return True
 
-def pedir_zona(prefijo=""):
-    """Solicita una zona geográfica."""
-    return pedir_texto(f"{prefijo}Zona geográfica: ", validaciones.validar_zona)
-
-
-def pedir_campo(campo):
-    """Solicita el valor de un campo concreto, validado."""
-    if campo == "fecha":
-        return pedir_fecha()
-    if campo == "zona":
-        return pedir_zona("Nueva ")
-    etiqueta, validador = CAMPOS_NUMERICOS[campo]
-    return pedir_numero(f"Nuevo valor de {etiqueta}: ", validador)
+    return False
 
 
-def registrar_dato(datos):
-    """Pide los datos meteorológicos, los valida y los guarda."""
-    print("\n--- Registrar datos meteorológicos ---")
+def agregar_registro(datos, registro):
+    """Valida duplicados, guarda el nuevo registro y actualiza `datos`."""
+    fecha = registro["fecha"]
+    zona = registro["zona"]
 
-    fecha = pedir_fecha()
-    zona = pedir_zona()
+    if existe_duplicado(datos, fecha, zona):
+        raise RegistroDuplicadoError(
+            f"Ya existe un registro para {fecha} en la zona {zona}."
+        )
 
-    # Evita que el usuario rellene todo para descubrir al final el duplicado
-    if almacenamiento.existe_duplicado(datos, fecha, zona):
-        print(f"Ya existe un registro para {fecha} en la zona {zona}.")
-        return
+    if guardar_datos([*datos, registro]):
+        datos.append(registro)
+        return True
 
-    registro: dict[str, str | float] = {"fecha": fecha, "zona": zona}
-    for campo, (etiqueta, validador) in CAMPOS_NUMERICOS.items():
-        registro[campo] = pedir_numero(f"{etiqueta}: ", validador)
-
-    try:
-        if almacenamiento.agregar_registro(datos, registro):
-            print("Registro guardado correctamente.")
-        else:
-            print("No se pudo guardar el registro.")
-    except almacenamiento.RegistroDuplicadoError as error:
-        print(error)
+    return False
 
 
-def consultar_por_zona(datos):
-    """Muestra los registros correspondientes a una zona."""
-    print("\n--- Consultar datos por zona ---")
+def modificar_registro(datos, indice, campo, nuevo_valor):
+    """Modifica un campo del registro indicado y guarda los cambios."""
+    if not (0 <= indice < len(datos)):
+        raise IndexError("Índice de registro fuera de rango.")
 
-    zona_buscada = pedir_texto(
-        "Introduce la zona que quieres consultar: ",
-        validaciones.validar_zona,
-    )
-    resultados = almacenamiento.filtrar_por_zona(datos, zona_buscada)
-    mostrar_registros(resultados)
+    if campo not in CAMPOS:
+        raise ValueError(f"Campo desconocido: {campo!r}.")
 
+    registro_actualizado = datos[indice].copy()
+    registro_actualizado[campo] = nuevo_valor
 
-def simular_carga(mensaje="Cargando datos", segundos=SEGUNDOS_CARGA):
-    """Muestra una cuenta atrás para simular el tiempo de carga."""
-    for restante in range(segundos, 0, -1):
-        print(f"{mensaje}... {restante}", end="\r", flush=True)
-        time.sleep(1)
-    # Borra la línea del contador antes de mostrar los datos
-    print(" " * (len(mensaje) + 10), end="\r", flush=True)
+    if campo in ("fecha", "zona") and existe_duplicado(
+        datos,
+        registro_actualizado.get("fecha"),
+        registro_actualizado.get("zona"),
+        excluir_indice=indice,
+    ):
+        raise RegistroDuplicadoError(
+            f"Ya existe un registro para {registro_actualizado.get('fecha')} "
+            f"en la zona {registro_actualizado.get('zona')}."
+        )
 
+    datos_actualizados = datos.copy()
+    datos_actualizados[indice] = registro_actualizado
 
-def consultar_historico(datos):
-    """Muestra todos los registros guardados."""
-    print("\n--- Histórico meteorológico ---")
-    simular_carga()
-    mostrar_registros(datos)
+    if guardar_datos(datos_actualizados):
+        datos[indice] = registro_actualizado
+        return True
 
-
-def mostrar_registros(registros):
-    """Muestra una lista de registros de forma legible."""
-    if not registros:
-        print("No se han encontrado registros.")
-        return
-
-    for indice, registro in enumerate(registros, start=1):
-        print(f"\nRegistro {indice}")
-        print(f"  Fecha:        {registro.get('fecha', 'No disponible')}")
-        print(f"  Zona:         {registro.get('zona', 'No disponible')}")
-        print(f"  Temperatura:  {registro.get('temperatura', 'No disponible')} °C")
-        print(f"  Humedad:      {registro.get('humedad', 'No disponible')} %")
-        print(f"  Viento:       {registro.get('viento', 'No disponible')} km/h")
-        print(f"  Lluvia:       {registro.get('lluvia', 'No disponible')} mm")
+    return False
 
 
-def seleccionar_registro(datos):
-    """Permite seleccionar un registro mediante su número."""
-    if not datos:
-        print("No hay registros disponibles.")
-        return None
+def borrar_registro(datos, indice):
+    """Elimina el registro en `indice` si el guardado en disco tiene éxito."""
+    if not (0 <= indice < len(datos)):
+        raise IndexError("Índice de registro fuera de rango.")
 
-    mostrar_registros(datos)
+    datos_actualizados = datos.copy()
+    datos_actualizados.pop(indice)
 
-    while True:
-        try:
-            numero = int(input("\nNúmero del registro que quieres seleccionar: "))
-        except ValueError:
-            print("Debes introducir un número entero.")
-            continue
+    if guardar_datos(datos_actualizados):
+        datos.pop(indice)
+        return True
 
-        if 1 <= numero <= len(datos):
-            return numero - 1
-
-        print(f"Introduce un número entre 1 y {len(datos)}.")
+    return False
 
 
-def modificar_registro(datos):
-    """Permite modificar un campo de un registro y guardar los cambios."""
-    print("\n--- Modificar registro ---")
-
-    indice = seleccionar_registro(datos)
-    if indice is None:
-        return
-
-    print("\n¿Qué dato quieres modificar?")
-    for numero, campo in enumerate(CAMPOS_MENU, start=1):
-        print(f"{numero}. {campo.capitalize()}")
-
-    opcion = input(f"Selecciona un campo (1-{len(CAMPOS_MENU)}): ").strip()
-
-    if not opcion.isdigit() or not 1 <= int(opcion) <= len(CAMPOS_MENU):
-        print("Opción no válida.")
-        return
-
-    campo = CAMPOS_MENU[int(opcion) - 1]
-    nuevo_valor = pedir_campo(campo)
-
-    try:
-        if almacenamiento.modificar_registro(datos, indice, campo, nuevo_valor):
-            print("Registro modificado correctamente.")
-        else:
-            print("No se pudieron guardar los cambios.")
-    except almacenamiento.RegistroDuplicadoError as error:
-        print(error)
-
-
-def borrar_registro(datos):
-    """Permite borrar un registro del archivo JSON."""
-    print("\n--- Borrar registro ---")
-
-    indice = seleccionar_registro(datos)
-    if indice is None:
-        return
-
-    print("\nRegistro seleccionado:")
-    mostrar_registros([datos[indice]])
-
-    confirmacion = input(
-        "\n¿Estás seguro de que quieres borrar este registro? (s/n): "
-    ).strip().lower()
-
-    if confirmacion != "s":
-        print("Operación cancelada.")
-        return
-
-    if almacenamiento.borrar_registro(datos, indice):
-        print("Registro eliminado correctamente.")
-    else:
-        print("No se pudo guardar el borrado.")
-
-
-def mostrar_menu():
-    """Presenta las opciones disponibles."""
-    print("\n========== APLICACIÓN CLIMÁTICA ==========")
-    print("1. Registrar datos meteorológicos")
-    print("2. Consultar datos por zona")
-    print("3. Consultar histórico")
-    print("4. Modificar un registro")
-    print("5. Borrar un registro")
-    print("6. Salir")
-    print("==========================================")
-
-
-def main():
-    """Función principal: controla el menú de la aplicación."""
-    try:
-        datos = almacenamiento.cargar_datos()
-    except (OSError, ValueError) as error:
-        print(f"No se pudieron cargar los datos: {error}")
-        return
-
-    acciones = {
-        "1": registrar_dato,
-        "2": consultar_por_zona,
-        "3": consultar_historico,
-        "4": modificar_registro,
-        "5": borrar_registro,
-    }
-    try:
-        while True:
-            mostrar_menu()
-            opcion = input("Selecciona una opción (1-6): ").strip()
-
-            if opcion in acciones:
-                acciones[opcion](datos)
-            elif opcion == "6":
-                print("Aplicación finalizada. ¡Hasta pronto!")
-                break
-            else:
-                print("Opción no válida. Selecciona una opción del 1 al 6.")
-    except (EOFError, KeyboardInterrupt):
-        print("\nAplicación interrumpida. ¡Hasta pronto!")
-
-if __name__ == "__main__":
-    main()
+def filtrar_por_zona(datos, zona):
+    """Devuelve los registros correspondientes a una zona sin distinguir mayúsculas."""
+    zona_buscada = _normalizar_texto(zona)
+    return [
+        registro
+        for registro in datos
+        if _normalizar_texto(registro.get("zona", "")) == zona_buscada
+    ]
