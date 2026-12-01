@@ -173,3 +173,4 @@ def filtrar_por_zona(datos, zona):
         for registro in datos
         if _normalizar_texto(registro.get("zona", "")) == zona_buscada
     ]
+
