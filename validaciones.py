@@ -47,18 +47,45 @@ def validar_temperatura(temperatura):
     return _en_rango(temperatura, "temperatura")
 
 
+_PATRON_PALABRA_VALIDA = re.compile(
+    r"^(?:[A-ZÁÉÍÓÚÜÑ][a-záéíóúüñ]+|[a-záéíóúüñ]{2,}|[A-ZÁÉÍÓÚÜÑ]{2,})$"
+)
+_PATRON_ROMANO = re.compile(
+    r"^(?=.)M{0,3}(CM|CD|D?C{0,3})(XC|XL|L?X{0,3})(IX|IV|V?I{0,3})$",
+    re.IGNORECASE | re.ASCII,
+)
+_REPETICION_EXCESIVA = re.compile(r"(.)\1{2,}", re.IGNORECASE)
+
+
+def _es_token_valido(token):
+    """Acepta un número romano válido o una palabra limpia sin repeticiones excesivas."""
+    if _PATRON_ROMANO.fullmatch(token):
+        return True
+
+    if _REPETICION_EXCESIVA.search(token):
+        return False
+
+    return _PATRON_PALABRA_VALIDA.fullmatch(token) is not None
+
+
 def validar_zona(zona):
-    """Acepta zonas con el formato 'Sector III', del I al MMMCMXCIX."""
     if not isinstance(zona, str):
         return False
 
-    etiqueta, _, numero = zona.strip().partition(" ")
+    zona_limpia = re.sub(r"\s+", " ", zona.strip())
 
-    if etiqueta.lower() != "sector" or not numero:
+    if not (2 <= len(zona_limpia) <= 80):
         return False
 
-    patron_romano = r"M{0,3}(CM|CD|D?C{0,3})(XC|XL|L?X{0,3})(IX|IV|V?I{0,3})"
-    return re.fullmatch(patron_romano, numero, re.IGNORECASE | re.ASCII) is not None
+    tokens = re.split(r"[ '-]+", zona_limpia)
+    if not tokens or not all(token and _es_token_valido(token) for token in tokens):
+        return False
+
+    sin_separadores = re.sub(r"[ '-]", "", zona_limpia).lower()
+    if len(set(sin_separadores)) == 1:
+        return False
+
+    return True
 
 
 def validar_fecha(fecha):

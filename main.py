@@ -21,11 +21,22 @@ CAMPOS_NUMERICOS = {
     "lluvia": ("Lluvia (mm)", validaciones.validar_lluvia),
 }
 
+ERROR_ZONA = (
+    "\nZona no válida. Revisa las reglas:\n"
+    "  • Usa letras o números romanos (ej. Madrid, MADRID, Getafe Sector III).\n"
+    "  • Sin dígitos (0-9) ni 3 o más letras iguales seguidas.\n"
+    "  • Sin mezclar mayúsculas y minúsculas en una palabra (ej. mADRID).\n"
+)
+
 # Orden del menú de modificación
 CAMPOS_MENU = ["fecha", "zona", *CAMPOS_NUMERICOS]
 
 
-def pedir_texto(mensaje, funcion_validadora):
+def pedir_texto(
+    mensaje,
+    funcion_validadora,
+    mensaje_error="El dato introducido no es válido. Inténtalo de nuevo.",
+):
     """Solicita un texto y comprueba que sea válido."""
     while True:
         valor = input(mensaje).strip()
@@ -33,7 +44,7 @@ def pedir_texto(mensaje, funcion_validadora):
         if funcion_validadora(valor):
             return valor
 
-        print("El dato introducido no es válido. Inténtalo de nuevo.")
+        print(mensaje_error)
 
 
 def pedir_fecha(mensaje="Fecha (AAAA-MM-DD): "):
@@ -66,7 +77,7 @@ def pedir_numero(mensaje, funcion_validadora, campo):
 
 def pedir_zona(prefijo=""):
     """Solicita una zona geográfica."""
-    return pedir_texto(f"{prefijo}Zona geográfica: ", validaciones.validar_zona)
+    return pedir_texto(f"{prefijo}Zona geográfica: ", validaciones.validar_zona, ERROR_ZONA,)
 
 
 def pedir_campo(campo):
@@ -111,6 +122,7 @@ def consultar_por_zona(datos):
     zona_buscada = pedir_texto(
         "Introduce la zona que quieres consultar: ",
         validaciones.validar_zona,
+        ERROR_ZONA,
     )
     resultados = almacenamiento.filtrar_por_zona(datos, zona_buscada)
     mostrar_registros(resultados)
@@ -138,7 +150,7 @@ def consultar_openmeteo():
 
     ciudad = pedir_texto(
     "Introduce la zona que quieres consultar: ",
-    validaciones.validar_zona)
+    validaciones.validar_zona, ERROR_ZONA,)
 
     coordenadas = obtener_coordenadas(ciudad)
 
