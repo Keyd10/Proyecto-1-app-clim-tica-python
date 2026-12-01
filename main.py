@@ -4,6 +4,12 @@ import time
 import almacenamiento
 import validaciones
 
+from openmeteo import (
+    obtener_coordenadas,
+    obtener_datos_openmeteo,
+    mostrar_datos_openmeteo
+)
+
 # Segundos que dura la carga simulada del histórico (0 para desactivarla)
 SEGUNDOS_CARGA = 1
 
@@ -30,10 +36,9 @@ def pedir_texto(mensaje, funcion_validadora):
         print("El dato introducido no es válido. Inténtalo de nuevo.")
 
 
-def pedir_fecha():
-    """Solicita una fecha y comprueba que sea válida."""
+def pedir_fecha(mensaje="Fecha (AAAA-MM-DD): "):
     while True:
-        fecha = input("Fecha (AAAA-MM-DD): ").strip()
+        fecha = input(mensaje).strip()
 
         if validaciones.validar_fecha(fecha):
             return fecha
@@ -126,6 +131,40 @@ def consultar_historico(datos):
     simular_carga()
     mostrar_registros(datos)
 
+def consultar_openmeteo():
+    """Consulta datos históricos de Open-Meteo."""
+
+    print("\n--- DATOS EXTERNOS OPEN-METEO ---")
+
+    ciudad = pedir_texto(
+    "Introduce la zona que quieres consultar: ",
+    validaciones.validar_zona)
+
+    coordenadas = obtener_coordenadas(ciudad)
+
+    if coordenadas is None:
+        return
+
+    print("\n--- Seleccione el rango de fechas que desea consultar ---")
+    fecha_inicio = pedir_fecha("Fecha inicio (AAAA-MM-DD): ")
+    while True:
+        fecha_fin = pedir_fecha("Fecha fin (AAAA-MM-DD): ")
+        
+        if fecha_fin >= fecha_inicio:
+            break
+        print("La fecha final debe ser posterior o igual a la fecha inicial.")
+
+    datos = obtener_datos_openmeteo(
+        ciudad,
+        fecha_inicio,
+        fecha_fin
+    )
+
+    if not datos or "daily" not in datos:
+        print("No se encontraron datos meteorológicos para esa consulta.")
+        return
+    
+    mostrar_datos_openmeteo(datos, ciudad)
 
 def mostrar_registros(registros):
     """Muestra una lista de registros de forma legible."""
@@ -224,10 +263,11 @@ def mostrar_menu():
     print("\n========== APLICACIÓN CLIMÁTICA ==========")
     print("1. Registrar datos meteorológicos")
     print("2. Consultar datos por zona")
-    print("3. Consultar histórico")
-    print("4. Modificar un registro")
-    print("5. Borrar un registro")
-    print("6. Salir")
+    print("3. Consultar histórico local")
+    print("4. Consultar datos externos Open-Meteo")
+    print("5. Modificar un registro")
+    print("6. Borrar un registro")
+    print("7. Salir")
     print("==========================================")
 
 
@@ -243,21 +283,23 @@ def main():
         "1": registrar_dato,
         "2": consultar_por_zona,
         "3": consultar_historico,
-        "4": modificar_registro,
-        "5": borrar_registro,
+        "4": lambda datos: consultar_openmeteo(),
+        "5": modificar_registro,
+        "6": borrar_registro,
+        
     }
     try:
         while True:
             mostrar_menu()
-            opcion = input("Selecciona una opción (1-6): ").strip()
+            opcion = input("Selecciona una opción (1-7): ").strip()
 
             if opcion in acciones:
                 acciones[opcion](datos)
-            elif opcion == "6":
+            elif opcion == "7":
                 print("Aplicación finalizada. ¡Hasta pronto!")
                 break
             else:
-                print("Opción no válida. Selecciona una opción del 1 al 6.")
+                print("Opción no válida. Selecciona una opción del 1 al 7.")
     except (EOFError, KeyboardInterrupt):
         print("\nAplicación interrumpida. ¡Hasta pronto!")
 
