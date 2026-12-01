@@ -1,7 +1,6 @@
 
 import json
 from pathlib import Path
-from openmeteo import (obtener_datos_openmeteo,mostrar_datos_openmeteo)
 
 # Importamos las funciones de validación
 import validaciones
@@ -134,7 +133,7 @@ def consultar_por_zona(datos):
     zona_buscada = pedir_texto(
         "Introduce la zona que quieres consultar: ",
         validaciones.validar_zona
-    ).casefold()
+    )
 
     resultados = [
         registro for registro in datos
@@ -143,6 +142,12 @@ def consultar_por_zona(datos):
 
     mostrar_registros(resultados)
 
+def mostrar_zonas():
+    """Muestra las siete zonas geográficas disponibles."""
+    print("\n--- ZONAS DE MADRID ---")
+
+    for numero, zona in enumerate(ZONAS, start=1):
+        print(f"{numero}. {zona}")
 
 def consultar_historico(datos):
     """Muestra todos los registros guardados."""
@@ -213,23 +218,23 @@ def modificar_registro(datos):
         campo = "fecha"
 
     elif opcion == "2":
-        nuevo_valor = pedir_texto("Nueva zona geográfica: ", validar_zona)
+        nuevo_valor = pedir_texto("Nueva zona geográfica: ", validaciones.validar_zona)
         campo = "zona"
 
     elif opcion == "3":
-        nuevo_valor = pedir_numero("Nueva temperatura (°C): ", validar_temperatura)
+        nuevo_valor = pedir_numero("Nueva temperatura (°C): ", validaciones.validar_temperatura)
         campo = "temperatura"
 
     elif opcion == "4":
-        nuevo_valor = pedir_numero("Nueva humedad (%): ", validar_humedad)
+        nuevo_valor = pedir_numero("Nueva humedad (%): ", validaciones.validar_humedad)
         campo = "humedad"
 
     elif opcion == "5":
-        nuevo_valor = pedir_numero("Nueva velocidad del viento (km/h): ", validar_viento)
+        nuevo_valor = pedir_numero("Nueva velocidad del viento (km/h): ", validaciones.validar_viento)
         campo = "viento"
 
     elif opcion == "6":
-        nuevo_valor = pedir_numero("Nueva lluvia (mm): ", validar_lluvia)
+        nuevo_valor = pedir_numero("Nueva lluvia (mm): ", validaciones.validar_lluvia)
         campo = "lluvia"
 
     else:
@@ -275,35 +280,17 @@ def borrar_registro(datos):
         datos.insert(indice, registro_eliminado)
         print("No se pudo guardar el borrado. Se ha recuperado el registro.")
 
-def consultar_openmeteo():
-    print("\n--- Consulta histórica Open-Meteo ---")
 
-    ciudad = pedir_texto(
-        "Zona geográfica: ",
-        validaciones.validar_zona
-    )
-
-    fecha_inicio = pedir_fecha()
-    fecha_fin = pedir_fecha()
-
-    datos = obtener_datos_openmeteo(
-        ciudad,
-        fecha_inicio,
-        fecha_fin
-    )
-
-    mostrar_datos_openmeteo(datos, ciudad)
 
 def mostrar_menu():
     """Presenta las opciones disponibles."""
     print("\n========== APLICACIÓN CLIMÁTICA ==========")
     print("1. Registrar datos meteorológicos")
     print("2. Consultar datos por zona")
-    print("3. Consultar histórico local")
-    print("4. Consultar histórico Open-Meteo")
-    print("5. Modificar un registro")
-    print("6. Borrar un registro")
-    print("7. Salir")
+    print("3. Consultar histórico")
+    print("4. Modificar un registro")
+    print("5. Borrar un registro")
+    print("6. Salir")
     print("==========================================")
 
 
@@ -320,21 +307,19 @@ def main():
             registrar_dato(datos)
 
         elif opcion == "2":
+            mostrar_zonas()
             consultar_por_zona(datos)
 
         elif opcion == "3":
             consultar_historico(datos)
 
         elif opcion == "4":
-            consultar_openmeteo()
-
-        elif opcion == "5":
             modificar_registro(datos)
 
-        elif opcion == "6":
+        elif opcion == "5":
             borrar_registro(datos)
 
-        elif opcion == "7":
+        elif opcion == "6":
             print("Aplicación finalizada. ¡Hasta pronto!")
             break
 
