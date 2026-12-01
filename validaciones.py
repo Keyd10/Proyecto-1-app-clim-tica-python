@@ -52,11 +52,15 @@ def validar_zona(zona):
 
 
 def validar_fecha(fecha):
-    """Comprueba que la fecha exista y tenga el formato YYYY-MM-DD."""
+    """Acepta fechas de 2025 a 2027, ambos incluidos, en formato YYYY-MM-DD."""
     if not isinstance(fecha, str):
         return False
 
     try:
-        return date.fromisoformat(fecha).isoformat() == fecha
+        fecha_convertida = date.fromisoformat(fecha)
     except ValueError:
         return False
+
+    formato_correcto = fecha_convertida.isoformat() == fecha
+    anio_permitido = 2025 <= fecha_convertida.year <= 2027
+    return formato_correcto and anio_permitido
