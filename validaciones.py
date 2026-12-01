@@ -1,41 +1,54 @@
 """Comprueba que los datos de una medición climática sean válidos."""
-
 from datetime import date
+import math
+
+# Rangos válidos (mínimo, máximo), ambos incluidos. Se definen en un solo
+# sitio para que código, mensajes y tests no se contradigan.
+RANGOS = {
+    "temperatura": (-20, 50),  # °C
+    "humedad": (0, 100),       # %
+    "viento": (0, 250),        # km/h
+    "lluvia": (0, 100),        # mm
+}
 
 
-def _validar_rango(valor, minimo, maximo):
-    """Comprueba el tipo y el intervalo cerrado de una medición."""
-    # La comparación también excluye NaN y los infinitos.
-    return (
-        isinstance(valor, (int, float))
-        and not isinstance(valor, bool)
-        and minimo <= valor <= maximo
-    )
+def _es_numero_finito(valor):
+    """Comprueba que valor sea int o float finito y no booleano."""
+    if isinstance(valor, bool) or not isinstance(valor, (int, float)):
+        return False
+    # Un int nunca es NaN/inf; además math.isfinite lanza OverflowError
+    # con enteros enormes (p. ej. 10**400).
+    return isinstance(valor, int) or math.isfinite(valor)
+
+
+def _en_rango(valor, campo):
+    minimo, maximo = RANGOS[campo]
+    return _es_numero_finito(valor) and minimo <= valor <= maximo
 
 
 def validar_humedad(humedad):
-    """Acepta humedad entre 0 y 100 %, ambos incluidos."""
-    return _validar_rango(humedad, 0, 100)
+    """Valida que la humedad esté entre 0 y 100 %, ambos incluidos."""
+    return _en_rango(humedad, "humedad")
 
 
 def validar_lluvia(lluvia):
-    """Acepta entre 0 y 100 mm de lluvia, ambos incluidos."""
-    return _validar_rango(lluvia, 0, 100)
+    """Valida que la lluvia esté entre 0 y 100 mm, ambos incluidos."""
+    return _en_rango(lluvia, "lluvia")
 
 
 def validar_viento(viento):
-    """Acepta viento entre 0 y 250 km/h, ambos incluidos."""
-    return _validar_rango(viento, 0, 250)
+    """Valida que la velocidad del viento esté entre 0 y 250 km/h."""
+    return _en_rango(viento, "viento")
 
 
 def validar_temperatura(temperatura):
-    """Acepta temperaturas entre -20 y 50 °C, ambos incluidos."""
-    return _validar_rango(temperatura, -20, 50)
+    """Valida que la temperatura esté entre -20 y 50 °C, ambos incluidos."""
+    return _en_rango(temperatura, "temperatura")
 
 
 def validar_zona(zona):
-    """Valida que la zona geográfica no esté vacía."""
-    return isinstance(zona, str) and bool(zona.strip())
+    """Valida que la zona geográfica sea un texto no vacío."""
+    return isinstance(zona, str) and len(zona.strip()) > 0
 
 
 def validar_fecha(fecha):

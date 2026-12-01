@@ -1,12 +1,25 @@
+"""Interfaz de consola para la aplicación meteorológica."""
+import time
+
 import almacenamiento
 import validaciones
 
+# Segundos que dura la carga simulada del histórico (0 para desactivarla)
+SEGUNDOS_CARGA = 3
 
-def pedir_texto(
-    mensaje,
-    funcion_validadora,
-    mensaje_error="El dato introducido no es válido. Inténtalo de nuevo.",
-):
+# campo -> (etiqueta del prompt, función validadora o None si es especial)
+CAMPOS_NUMERICOS = {
+    "temperatura": ("Temperatura (°C)", validaciones.validar_temperatura),
+    "humedad": ("Humedad (%)", validaciones.validar_humedad),
+    "viento": ("Velocidad del viento (km/h)", validaciones.validar_viento),
+    "lluvia": ("Lluvia (mm)", validaciones.validar_lluvia),
+}
+
+# Orden del menú de modificación
+CAMPOS_MENU = ["fecha", "zona", *CAMPOS_NUMERICOS]
+
+
+def pedir_texto(mensaje, funcion_validadora):
     """Solicita un texto y comprueba que sea válido."""
     while True:
         valor = input(mensaje).strip()
@@ -14,16 +27,18 @@ def pedir_texto(
         if funcion_validadora(valor):
             return valor
 
-        print(mensaje_error)
+        print("El dato introducido no es válido. Inténtalo de nuevo.")
 
 
 def pedir_fecha():
     """Solicita una fecha y comprueba que sea válida."""
-    return pedir_texto(
-        "Fecha (AAAA-MM-DD): ",
-        validaciones.validar_fecha,
-        "Fecha no válida. Ejemplo correcto: 2026-11-24.",
-    )
+    while True:
+        fecha = input("Fecha (AAAA-MM-DD): ").strip()
+
+        if validaciones.validar_fecha(fecha):
+            return fecha
+
+        print("Fecha no válida. Ejemplo correcto: 2026-11-24.")
 
 
 def pedir_numero(mensaje, funcion_validadora):
@@ -33,7 +48,6 @@ def pedir_numero(mensaje, funcion_validadora):
 
         try:
             numero = float(entrada)
-
         except ValueError:
             print("Introduce un número válido.")
             continue
@@ -41,44 +55,45 @@ def pedir_numero(mensaje, funcion_validadora):
         if funcion_validadora(numero):
             return numero
 
-        if funcion_validadora == validaciones.validar_temperatura:
-            print("El valor de Temperaturano es válido. Inténtalo de nuevo entre {min} y {max}.".format(
-            min=validaciones.min_temp,
-            max=validaciones.max_temp
-            ))
-        elif funcion_validadora == validaciones.validar_humedad:
-            print("El valor de Humedad no es válido. Inténtalo de nuevo entre {min} y {max}.".format(
-            min=validaciones.min_humedad,
-            max=validaciones.max_humedad
-            ))
-        elif funcion_validadora == validaciones.validar_viento:
-            print("El valor de Velocidad del viento no es válido. Inténtalo de nuevo entre {min} y {max}.".format(
-            min=validaciones.min_viento,
-            max=validaciones.max_viento
-            ))
-        else:
-            print("El valor de Lluvia no es válido. Inténtalo de nuevo entre {min} y {max}.".format(
-                min=validaciones.min_lluvia,
-                max=validaciones.max_lluvia
-            ))
+        print("El valor no es válido. Inténtalo de nuevo.")
+
+
+def pedir_zona(prefijo=""):
+    """Solicita una zona geográfica."""
+    return pedir_texto(f"{prefijo}Zona geográfica: ", validaciones.validar_zona)
+
+
+def pedir_campo(campo):
+    """Solicita el valor de un campo concreto, validado."""
+    if campo == "fecha":
+        return pedir_fecha()
+    if campo == "zona":
+        return pedir_zona("Nueva ")
+    etiqueta, validador = CAMPOS_NUMERICOS[campo]
+    return pedir_numero(f"Nuevo valor de {etiqueta}: ", validador)
 
 
 def registrar_dato(datos):
     """Pide los datos meteorológicos, los valida y los guarda."""
     print("\n--- Registrar datos meteorológicos ---")
 
-    registro = {
-        "fecha": pedir_fecha(),
-        "zona": pedir_texto("Zona geográfica: ", validaciones.validar_zona),
-        "temperatura": pedir_numero("Temperatura (°C): ", validaciones.validar_temperatura),
-        "humedad": pedir_numero("Humedad (%): ", validaciones.validar_humedad),
-        "viento": pedir_numero("Velocidad del viento (km/h): ", validaciones.validar_viento),
-        "lluvia": pedir_numero("Lluvia (mm): ", validaciones.validar_lluvia),
-    }
+    fecha = pedir_fecha()
+    zona = pedir_zona()
+
+    # Evita que el usuario rellene todo para descubrir al final el duplicado
+    if almacenamiento.existe_duplicado(datos, fecha, zona):
+        print(f"Ya existe un registro para {fecha} en la zona {zona}.")
+        return
+
+    registro: dict[str, str | float] = {"fecha": fecha, "zona": zona}
+    for campo, (etiqueta, validador) in CAMPOS_NUMERICOS.items():
+        registro[campo] = pedir_numero(f"{etiqueta}: ", validador)
 
     try:
         if almacenamiento.agregar_registro(datos, registro):
             print("Registro guardado correctamente.")
+        else:
+            print("No se pudo guardar el registro.")
     except almacenamiento.RegistroDuplicadoError as error:
         print(error)
 
@@ -89,14 +104,25 @@ def consultar_por_zona(datos):
 
     zona_buscada = pedir_texto(
         "Introduce la zona que quieres consultar: ",
-        validaciones.validar_zona
+        validaciones.validar_zona,
     )
-    mostrar_registros(almacenamiento.filtrar_por_zona(datos, zona_buscada))
+    resultados = almacenamiento.filtrar_por_zona(datos, zona_buscada)
+    mostrar_registros(resultados)
+
+
+def simular_carga(mensaje="Cargando datos", segundos=SEGUNDOS_CARGA):
+    """Muestra una cuenta atrás para simular el tiempo de carga."""
+    for restante in range(segundos, 0, -1):
+        print(f"{mensaje}... {restante}", end="\r", flush=True)
+        time.sleep(1)
+    # Borra la línea del contador antes de mostrar los datos
+    print(" " * (len(mensaje) + 10), end="\r", flush=True)
 
 
 def consultar_historico(datos):
     """Muestra todos los registros guardados."""
     print("\n--- Histórico meteorológico ---")
+    simular_carga()
     mostrar_registros(datos)
 
 
@@ -127,88 +153,56 @@ def seleccionar_registro(datos):
     while True:
         try:
             numero = int(input("\nNúmero del registro que quieres seleccionar: "))
-
-            if 1 <= numero <= len(datos):
-                return numero - 1
-
-            print(f"Introduce un número entre 1 y {len(datos)}.")
-
         except ValueError:
             print("Debes introducir un número entero.")
+            continue
+
+        if 1 <= numero <= len(datos):
+            return numero - 1
+
+        print(f"Introduce un número entre 1 y {len(datos)}.")
 
 
-def solicitar_modificacion(datos):
+def modificar_registro(datos):
     """Permite modificar un campo de un registro y guardar los cambios."""
     print("\n--- Modificar registro ---")
 
     indice = seleccionar_registro(datos)
-
     if indice is None:
         return
 
     print("\n¿Qué dato quieres modificar?")
-    print("1. Fecha")
-    print("2. Zona")
-    print("3. Temperatura")
-    print("4. Humedad")
-    print("5. Viento")
-    print("6. Lluvia")
+    for numero, campo in enumerate(CAMPOS_MENU, start=1):
+        print(f"{numero}. {campo.capitalize()}")
 
-    opcion = input("Selecciona un campo (1-6): ").strip()
+    opcion = input(f"Selecciona un campo (1-{len(CAMPOS_MENU)}): ").strip()
 
-    if opcion == "1":
-        nuevo_valor = pedir_fecha()
-        campo = "fecha"
-
-    elif opcion == "2":
-        nuevo_valor = pedir_texto("Nueva zona geográfica: ", validaciones.validar_zona)
-        campo = "zona"
-
-    elif opcion == "3":
-        nuevo_valor = pedir_numero("Nueva temperatura (°C): ", validaciones.validar_temperatura)
-        campo = "temperatura"
-
-    elif opcion == "4":
-        nuevo_valor = pedir_numero("Nueva humedad (%): ", validaciones.validar_humedad)
-        campo = "humedad"
-
-    elif opcion == "5":
-        nuevo_valor = pedir_numero("Nueva velocidad del viento (km/h): ", validaciones.validar_viento)
-        campo = "viento"
-
-    elif opcion == "6":
-        nuevo_valor = pedir_numero("Nueva lluvia (mm): ", validaciones.validar_lluvia)
-        campo = "lluvia"
-
-    else:
+    if not opcion.isdigit() or not 1 <= int(opcion) <= len(CAMPOS_MENU):
         print("Opción no válida.")
         return
 
+    campo = CAMPOS_MENU[int(opcion) - 1]
+    nuevo_valor = pedir_campo(campo)
+
     try:
-        guardado = almacenamiento.modificar_registro(datos, indice, campo, nuevo_valor)
+        if almacenamiento.modificar_registro(datos, indice, campo, nuevo_valor):
+            print("Registro modificado correctamente.")
+        else:
+            print("No se pudieron guardar los cambios.")
     except almacenamiento.RegistroDuplicadoError as error:
         print(error)
-        return
-
-    if guardado:
-        print("Registro modificado correctamente.")
-    else:
-        print("No se pudieron guardar los cambios. Se conserva el registro anterior.")
 
 
-def solicitar_borrado(datos):
-    """Pide confirmación antes de borrar el registro seleccionado."""
+def borrar_registro(datos):
+    """Permite borrar un registro del archivo JSON."""
     print("\n--- Borrar registro ---")
 
     indice = seleccionar_registro(datos)
-
     if indice is None:
         return
 
-    registro = datos[indice]
-
     print("\nRegistro seleccionado:")
-    mostrar_registros([registro])
+    mostrar_registros([datos[indice]])
 
     confirmacion = input(
         "\n¿Estás seguro de que quieres borrar este registro? (s/n): "
@@ -221,39 +215,18 @@ def solicitar_borrado(datos):
     if almacenamiento.borrar_registro(datos, indice):
         print("Registro eliminado correctamente.")
     else:
-        print("No se pudo guardar el borrado. Se conserva el registro.")
-        datos.insert(indice, registro_eliminado)
-        print("No se pudo guardar el borrado. Se ha recuperado el registro.")
+        print("No se pudo guardar el borrado.")
 
-def consultar_openmeteo():
-    print("\n--- Consulta histórica Open-Meteo ---")
-
-    ciudad = pedir_texto(
-        "Zona geográfica: ",
-        validaciones.validar_zona
-    )
-
-    fecha_inicio = pedir_fecha()
-    fecha_fin = pedir_fecha()
-
-    datos = obtener_datos_openmeteo(
-        ciudad,
-        fecha_inicio,
-        fecha_fin
-    )
-
-    mostrar_datos_openmeteo(datos, ciudad)
 
 def mostrar_menu():
     """Presenta las opciones disponibles."""
     print("\n========== APLICACIÓN CLIMÁTICA ==========")
     print("1. Registrar datos meteorológicos")
     print("2. Consultar datos por zona")
-    print("3. Consultar histórico local")
-    print("4. Consultar histórico Open-Meteo")
-    print("5. Modificar un registro")
-    print("6. Borrar un registro")
-    print("7. Salir")
+    print("3. Consultar histórico")
+    print("4. Modificar un registro")
+    print("5. Borrar un registro")
+    print("6. Salir")
     print("==========================================")
 
 
@@ -265,39 +238,27 @@ def main():
         print(f"No se pudieron cargar los datos: {error}")
         return
 
-    while True:
-        mostrar_menu()
-        opcion = input("Selecciona una opción (1-6): ").strip()
+    acciones = {
+        "1": registrar_dato,
+        "2": consultar_por_zona,
+        "3": consultar_historico,
+        "4": modificar_registro,
+        "5": borrar_registro,
+    }
+    try:
+        while True:
+            mostrar_menu()
+            opcion = input("Selecciona una opción (1-6): ").strip()
 
-        if opcion == "1":
-            registrar_dato(datos)
-
-        elif opcion == "2":
-            consultar_por_zona(datos)
-
-        elif opcion == "3":
-            consultar_historico(datos)
-
-        elif opcion == "4":
-            solicitar_modificacion(datos)
-
-        elif opcion == "5":
-            solicitar_borrado(datos)
-            consultar_openmeteo()
-
-        elif opcion == "5":
-            modificar_registro(datos)
-
-        elif opcion == "6":
-            borrar_registro(datos)
-
-        elif opcion == "7":
-            print("Aplicación finalizada. ¡Hasta pronto!")
-            break
-
-        else:
-            print("Opción no válida. Selecciona una opción del 1 al 6.")
-
+            if opcion in acciones:
+                acciones[opcion](datos)
+            elif opcion == "6":
+                print("Aplicación finalizada. ¡Hasta pronto!")
+                break
+            else:
+                print("Opción no válida. Selecciona una opción del 1 al 6.")
+    except (EOFError, KeyboardInterrupt):
+        print("\nAplicación interrumpida. ¡Hasta pronto!")
 
 if __name__ == "__main__":
     main()
