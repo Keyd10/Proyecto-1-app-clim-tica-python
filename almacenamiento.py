@@ -1,6 +1,7 @@
 """Gestión de persistencia JSON y operaciones sobre registros meteorológicos."""
 import json
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 
 # Ruta independiente del directorio de trabajo
 ARCHIVO_DATOS = (
@@ -52,12 +53,20 @@ def cargar_datos():
 
 def guardar_datos(datos):
     """Guarda los registros mediante escritura atómica."""
-    archivo_temporal = ARCHIVO_DATOS.with_suffix(".tmp")
+    archivo_temporal = None
 
     try:
         ARCHIVO_DATOS.parent.mkdir(parents=True, exist_ok=True)
 
-        with archivo_temporal.open("w", encoding="utf-8") as archivo:
+        with NamedTemporaryFile(
+            mode="w",
+            encoding="utf-8",
+            dir=ARCHIVO_DATOS.parent,
+            prefix=f".{ARCHIVO_DATOS.name}.",
+            suffix=".tmp",
+            delete=False,
+        ) as archivo:
+            archivo_temporal = Path(archivo.name)
             json.dump(
                 datos,
                 archivo,
@@ -75,7 +84,8 @@ def guardar_datos(datos):
 
     finally:
         try:
-            archivo_temporal.unlink(missing_ok=True)
+            if archivo_temporal is not None:
+                archivo_temporal.unlink(missing_ok=True)
         except OSError:
             pass
 
@@ -173,4 +183,3 @@ def filtrar_por_zona(datos, zona):
         for registro in datos
         if _normalizar_texto(registro.get("zona", "")) == zona_buscada
     ]
-
