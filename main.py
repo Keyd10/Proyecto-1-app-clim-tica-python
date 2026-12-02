@@ -54,7 +54,7 @@ def pedir_fecha(mensaje="Fecha (AAAA-MM-DD): "):
         if validaciones.validar_fecha(fecha):
             return fecha
 
-        print("Fecha no válida. Ejemplo correcto: 2026-11-24.")
+        print("Fecha no válida. Tiene que estar entre 2021-01-01 y hoy con formato YYYY-MM-DD.")
 
 def pedir_numero(mensaje, funcion_validadora, campo):
     while True:
@@ -161,7 +161,7 @@ def consultar_openmeteo():
     fecha_inicio = pedir_fecha("Fecha inicio (AAAA-MM-DD): ")
     while True:
         fecha_fin = pedir_fecha("Fecha fin (AAAA-MM-DD): ")
-        
+
         if fecha_fin >= fecha_inicio:
             break
         print("La fecha final debe ser posterior o igual a la fecha inicial.")
@@ -175,7 +175,7 @@ def consultar_openmeteo():
     if not datos or "daily" not in datos:
         print("No se encontraron datos meteorológicos para esa consulta.")
         return
-    
+
     mostrar_datos_openmeteo(datos, ciudad)
 
 def mostrar_registros(registros,inicio=1):
@@ -299,7 +299,7 @@ def main():
         "4": lambda datos: consultar_openmeteo(),
         "5": modificar_registro,
         "6": borrar_registro,
-        
+
     }
     try:
         while True:
