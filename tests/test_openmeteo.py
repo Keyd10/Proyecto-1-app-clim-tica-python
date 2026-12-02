@@ -1,5 +1,6 @@
 from unittest.mock import Mock, call
 
+import pytest
 import openmeteo
 
 
@@ -25,9 +26,10 @@ def test_obtener_datos_historicos(monkeypatch):
     assert peticion.call_count == 2
 
 
-def test_zona_desconocida_no_consulta_el_historico(monkeypatch, capsys):
+@pytest.mark.parametrize("respuesta_api", [{}, {"results": []}])
+def test_zona_desconocida_no_consulta_el_historico(monkeypatch, capsys, respuesta_api):
     respuesta = Mock()
-    respuesta.json.return_value = {}
+    respuesta.json.return_value = respuesta_api
     peticion = Mock(return_value=respuesta)
     monkeypatch.setattr(openmeteo.requests, "get", peticion)
 
@@ -35,4 +37,4 @@ def test_zona_desconocida_no_consulta_el_historico(monkeypatch, capsys):
     assert peticion.call_args_list == [
         call("https://geocoding-api.open-meteo.com/v1/search?name=Desconocida")
     ]
-    assert "Zona no encontrada" in capsys.readouterr().out
+    assert "No se encontraron datos para esa zona" in capsys.readouterr().out

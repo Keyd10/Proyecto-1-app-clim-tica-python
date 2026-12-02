@@ -8,10 +8,10 @@ import validaciones as v
 @pytest.mark.parametrize(
     "funcion, minimo, maximo",
     [
-        (v.validar_temperatura, -50, 50),
+        (v.validar_temperatura, -20, 50),
         (v.validar_humedad, 0, 100),
         (v.validar_viento, 0, 250),
-        (v.validar_lluvia, 0, 800),
+        (v.validar_lluvia, 0, 100),
     ],
 )
 def test_limites_incluidos_y_excluidos(funcion, minimo, maximo):
@@ -29,7 +29,7 @@ def test_entero_enorme_no_lanza_excepcion():
     assert v.validar_humedad(10**400) is False
 
 
-@pytest.mark.parametrize("zona, esperado", [("Madrid", True), ("  ", False), ("", False), (None, False)])
+@pytest.mark.parametrize("zona, esperado", [("Madrid Capital", True), ("Madrid", False), ("  ", False), ("", False), (None, False)])
 def test_zona(zona, esperado):
     assert v.validar_zona(zona) is esperado
 

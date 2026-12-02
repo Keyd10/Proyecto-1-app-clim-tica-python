@@ -13,7 +13,7 @@ def archivo_temporal(tmp_path, monkeypatch):
 def registro():
     return {
         "fecha": "2026-11-24",
-        "zona": "Madrid",
+        "zona": "Madrid Capital",
         "temperatura": 12,
         "humedad": 60,
         "viento": 10,

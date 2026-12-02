@@ -106,27 +106,42 @@ def pedir_campo(campo):
 
 def registrar_dato(datos):
     """Pide los datos meteorológicos, los valida y los guarda."""
-    print("\n--- Registrar datos meteorológicos ---")
 
-    fecha = pedir_fecha()
-    zona = pedir_zona()
+    while True:
+        print("\n--- Registrar datos meteorológicos ---")
 
-    # Evita que el usuario rellene todo para descubrir al final el duplicado
-    if almacenamiento.existe_duplicado(datos, fecha, zona):
-        print(f"Ya existe un registro para {fecha} en la zona {zona}.")
-        return
+        fecha = pedir_fecha()
+        zona = pedir_zona()
 
-    registro: dict[str, str | float] = {"fecha": fecha, "zona": zona}
-    for campo, (etiqueta, validador) in CAMPOS_NUMERICOS.items():
-        registro[campo] = pedir_numero(f"{etiqueta}: ", validador, campo)
-
-    try:
-        if almacenamiento.agregar_registro(datos, registro):
-            print("Registro guardado correctamente.")
+        if almacenamiento.existe_duplicado(datos, fecha, zona):
+            print(f"Ya existe un registro para {fecha} en la zona {zona}.")
         else:
-            print("No se pudo guardar el registro.")
-    except almacenamiento.RegistroDuplicadoError as error:
-        print(error)
+            registro: dict[str, str | float] = {
+                "fecha": fecha,
+                "zona": zona
+            }
+
+            for campo, (etiqueta, validador) in CAMPOS_NUMERICOS.items():
+                registro[campo] = pedir_numero(
+                    f"{etiqueta}: ",
+                    validador,
+                    campo,
+                )
+
+            try:
+                if almacenamiento.agregar_registro(datos, registro):
+                    print("Registro guardado correctamente.")
+                else:
+                    print("No se pudo guardar el registro.")
+            except almacenamiento.RegistroDuplicadoError as error:
+                print(error)
+
+        otra = input(
+            "\n¿Deseas registrar otra medición? (s/n): "
+        ).strip().lower()
+
+        if otra != "s":
+            break
 
 
 def consultar_por_zona(datos):

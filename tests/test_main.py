@@ -12,7 +12,7 @@ def test_pedir_numero_acepta_coma_y_reintenta(monkeypatch, capsys):
     simular_entradas(monkeypatch, "abc", "200", "12,5")
     assert main.pedir_numero("T: ", validaciones.validar_temperatura, "temperatura") == 12.5
     salida = capsys.readouterr().out
-    assert "número válido" in salida and "Debe estar entre -50 y 50" in salida
+    assert "número válido" in salida and "Debe estar entre -20 y 50" in salida
 
 
 def test_pedir_fecha_reintenta(monkeypatch):
@@ -22,7 +22,7 @@ def test_pedir_fecha_reintenta(monkeypatch):
 
 def test_registrar_dato_completo(monkeypatch):
     datos = []
-    simular_entradas(monkeypatch, "2026-11-24", "Madrid", "12", "60", "10", "0")
+    simular_entradas(monkeypatch, "2026-11-24", "Madrid Capital", "12", "60", "10", "0", "n")
     main.registrar_dato(datos)
     assert datos[0]["temperatura"] == 12.0
     assert almacenamiento.cargar_datos() == datos
@@ -31,7 +31,7 @@ def test_registrar_dato_completo(monkeypatch):
 def test_registrar_duplicado_corta_antes_de_pedir_numeros(monkeypatch, registro, capsys):
     datos = []
     almacenamiento.agregar_registro(datos, registro)
-    simular_entradas(monkeypatch, "2026-11-24", "madrid")  # no hay más entradas
+    simular_entradas(monkeypatch, "2026-11-24", "madrid capital", "n")  # sin solicitar campos numéricos
     main.registrar_dato(datos)
     assert "Ya existe" in capsys.readouterr().out
     assert len(datos) == 1
@@ -53,8 +53,8 @@ def test_borrar_cancelado(monkeypatch, registro):
     assert datos == [registro]
 
 
-def test_main_sale_con_6(monkeypatch, capsys):
-    simular_entradas(monkeypatch, "9", "6")
+def test_main_sale_con_7(monkeypatch, capsys):
+    simular_entradas(monkeypatch, "9", "7")
     main.main()
     salida = capsys.readouterr().out
     assert "Opción no válida" in salida and "Hasta pronto" in salida
