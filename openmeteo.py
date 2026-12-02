@@ -4,9 +4,9 @@ def obtener_coordenadas(ciudad):
     url = f"https://geocoding-api.open-meteo.com/v1/search?name={ciudad}"
 
     respuesta = requests.get(url)
-    datos = respuesta.j
-    i
-    if "results" not in datos:
+    datos = respuesta.json()
+    
+    if not datos.get("results"):
         print("\n⚠️  No se encontraron datos para esa zona.\n"
     "Prueba con el nombre de una ciudad, municipio, provincia o país.\n"
     "Ejemplos: Getafe, Madrid, Toledo, España.\n")
@@ -64,9 +64,6 @@ def obtener_datos_openmeteo(ciudad, fecha_inicio, fecha_fin):
     )
 
     respuesta = requests.get(url)
-    datos = respuesta.json()
-
-    return datossts.get(url)
     datos = respuesta.json()
 
     return datos
