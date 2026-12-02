@@ -178,13 +178,14 @@ def consultar_openmeteo():
     
     mostrar_datos_openmeteo(datos, ciudad)
 
-def mostrar_registros(registros):
+def mostrar_registros(registros,inicio=1):
     """Muestra una lista de registros de forma legible."""
     if not registros:
         print("No se han encontrado registros.")
         return
 
-    for indice, registro in enumerate(registros, start=1):
+
+    for indice, registro in enumerate(registros, start=inicio):
         print(f"\nRegistro {indice}")
         print(f"  Fecha:        {registro.get('fecha', 'No disponible')}")
         print(f"  Zona:         {registro.get('zona', 'No disponible')}")
@@ -254,7 +255,7 @@ def borrar_registro(datos):
         return
 
     print("\nRegistro seleccionado:")
-    mostrar_registros([datos[indice]])
+    mostrar_registros([datos[indice]], inicio=indice + 1)
 
     confirmacion = input(
         "\n¿Estás seguro de que quieres borrar este registro? (s/n): "
