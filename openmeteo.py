@@ -7,6 +7,9 @@ def obtener_coordenadas(ciudad):
     datos = respuesta.json()
 
     if "results" not in datos:
+        print("\n⚠️  No se encontraron datos para esa zona.\n"
+    "Prueba con el nombre de una ciudad, municipio, provincia o país.\n"
+    "Ejemplos: Getafe, Madrid, Toledo, España.\n")
         return None
 
     return (
@@ -41,10 +44,6 @@ def mostrar_datos_openmeteo(datos, ciudad):
 def obtener_datos_openmeteo(ciudad, fecha_inicio, fecha_fin):
 
     coordenadas = obtener_coordenadas(ciudad)
-
-    if coordenadas is None:
-        print("Zona no encontrada.")
-        return
 
     latitud, longitud = coordenadas
 
