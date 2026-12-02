@@ -12,7 +12,7 @@ def test_pedir_numero_acepta_coma_y_reintenta(monkeypatch, capsys):
     simular_entradas(monkeypatch, "abc", "200", "12,5")
     assert main.pedir_numero("T: ", validaciones.validar_temperatura, "temperatura") == 12.5
     salida = capsys.readouterr().out
-    assert "número válido" in salida and "Debe estar entre -20 y 50" in salida
+    assert "número válido" in salida and "Debe estar entre -50 y 50" in salida
 
 
 def test_pedir_fecha_reintenta(monkeypatch):

@@ -8,10 +8,10 @@ import validaciones as v
 @pytest.mark.parametrize(
     "funcion, minimo, maximo",
     [
-        (v.validar_temperatura, -20, 50),
+        (v.validar_temperatura, -50, 50),
         (v.validar_humedad, 0, 100),
         (v.validar_viento, 0, 250),
-        (v.validar_lluvia, 0, 100),
+        (v.validar_lluvia, 0, 800),
     ],
 )
 def test_limites_incluidos_y_excluidos(funcion, minimo, maximo):
