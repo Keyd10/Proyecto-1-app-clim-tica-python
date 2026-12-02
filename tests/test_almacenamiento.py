@@ -1,137 +1,139 @@
-"""Pruebas unitarias para el módulo almacenamiento."""
+import json
 
 import pytest
 
-import almacenamiento
+import almacenamiento as alm
 
 
-@pytest.fixture
-def archivo_temporal(tmp_path, monkeypatch):
-    """Redirige ARCHIVO_DATOS a un archivo JSON temporal aislado por test."""
-    ruta_temp = tmp_path / "datos_meteorologicos.json"
-    monkeypatch.setattr(almacenamiento, "ARCHIVO_DATOS", ruta_temp)
-    return ruta_temp
+def test_cargar_sin_archivo_devuelve_lista_vacia():
+    assert alm.cargar_datos() == []
 
 
-@pytest.fixture
-def registros_base():
-    """Devuelve una lista de registros meteorológicos válidos de ejemplo."""
-    return [
-        {
-            "fecha": "2026-05-10",
-            "zona": "Centro",
-            "temperatura": 21.5,
-            "humedad": 55,
-            "viento": 12.0,
-            "lluvia": 0.0,
-        },
-        {
-            "fecha": "2026-05-11",
-            "zona": "Norte",
-            "temperatura": 17.0,
-            "humedad": 70,
-            "viento": 20.5,
-            "lluvia": 4.2,
-        },
-    ]
+def test_cargar_json_corrupto(archivo_temporal):
+    archivo_temporal.parent.mkdir(parents=True)
+    archivo_temporal.write_text("{no es json", encoding="utf-8")
+    with pytest.raises(ValueError):
+        alm.cargar_datos()
 
 
-def test_cargar_datos_archivo_inexistente_devuelve_lista_vacia(archivo_temporal):
-    assert not archivo_temporal.exists()
-    assert almacenamiento.cargar_datos() == []
+def test_cargar_registros_invalidos(archivo_temporal):
+    archivo_temporal.parent.mkdir(parents=True)
+    archivo_temporal.write_text(json.dumps([{"fecha": 1}]), encoding="utf-8")
+    with pytest.raises(ValueError):
+        alm.cargar_datos()
 
 
-def test_guardar_y_cargar_datos_validos(archivo_temporal, registros_base):
-    assert almacenamiento.guardar_datos(registros_base) is True
-    assert archivo_temporal.exists()
+def test_agregar_persiste(registro):
+    datos = []
+    assert alm.agregar_registro(datos, registro)
+    assert alm.cargar_datos() == [registro]
 
-    cargados = almacenamiento.cargar_datos()
-    assert cargados == registros_base
+
+def test_duplicado_ignora_mayusculas_y_espacios(registro):
+    datos = []
+    alm.agregar_registro(datos, registro)
+    otro = {**registro, "zona": "  MADRID CAPITAL "}
+    with pytest.raises(alm.RegistroDuplicadoError):
+        alm.agregar_registro(datos, otro)
+    assert len(datos) == 1
+
+
+def test_modificar_a_duplicado_falla(registro):
+    datos = []
+    alm.agregar_registro(datos, registro)
+    alm.agregar_registro(datos, {**registro, "zona": "Sierra Norte"})
+    with pytest.raises(alm.RegistroDuplicadoError):
+        alm.modificar_registro(datos, 1, "zona", "madrid capital")
+    assert datos[1]["zona"] == "Sierra Norte"
+
+
+def test_modificar_campo_desconocido(registro):
+    datos = [registro]
+    with pytest.raises(ValueError):
+        alm.modificar_registro(datos, 0, "color", "rojo")
+
+
+def test_modificar_indice_fuera_de_rango(registro):
+    with pytest.raises(IndexError):
+        alm.modificar_registro([registro], 5, "zona", "X")
+
+
+def test_borrar(registro):
+    datos = []
+    alm.agregar_registro(datos, registro)
+    assert alm.borrar_registro(datos, 0)
+    assert datos == [] and alm.cargar_datos() == []
+
+
+def test_fallo_de_guardado_no_altera_memoria(registro, monkeypatch):
+    datos = [registro]
+    monkeypatch.setattr(alm, "guardar_datos", lambda _d: False)
+    assert alm.borrar_registro(datos, 0) is False
+    assert datos == [registro]
+
+
+def test_guardar_rechaza_nan(registro):
+    assert alm.guardar_datos([{**registro, "lluvia": float("nan")}]) is False
+    assert not alm.ARCHIVO_DATOS.exists()
+
+
+def test_filtrar_por_zona(registro):
+    datos = [registro, {**registro, "zona": "Sierra Norte"}]
+    assert alm.filtrar_por_zona(datos, " madrid capital ") == [registro]
+
+
+def test_cargar_sin_permiso_lanza_error(archivo_temporal, monkeypatch):
+    def denegar_lectura(*args, **kwargs):
+        raise PermissionError("Permiso de lectura denegado")
+
+    monkeypatch.setattr(type(archivo_temporal), "open", denegar_lectura)
+    with pytest.raises(PermissionError, match="Permiso de lectura denegado"):
+        alm.cargar_datos()
 
 
 @pytest.mark.parametrize(
-    "contenido_corrupto",
+    "operacion, argumentos",
     [
-        "{json mal formado",
-        '{"fecha": "2026-05-10", "zona": "Centro"}',
-        '["no_es_diccionario"]',
-        '[{"fecha": 123, "zona": "Centro"}]',
-        '[{"fecha": "2026-05-10"}]',
+        (alm.agregar_registro, ({"fecha": "2026-11-25", "zona": "Madrid Capital"},)),
+        (alm.modificar_registro, (0, "temperatura", 20)),
+        (alm.borrar_registro, (0,)),
     ],
 )
-def test_cargar_datos_corruptos_o_invalidos_lanza_value_error_y_no_sobrescribe(
-    archivo_temporal, contenido_corrupto
+def test_fallo_al_reemplazar_conserva_disco_y_memoria(
+    archivo_temporal, registro, monkeypatch, capsys, operacion, argumentos
 ):
-    archivo_temporal.write_text(contenido_corrupto, encoding="utf-8")
-    contenido_original = archivo_temporal.read_text(encoding="utf-8")
+    datos = [registro.copy()]
+    assert alm.guardar_datos(datos)
+    contenido_anterior = archivo_temporal.read_bytes()
 
-    with pytest.raises(ValueError):
-        almacenamiento.cargar_datos()
+    def denegar_reemplazo(*args, **kwargs):
+        raise PermissionError("Permiso de escritura denegado")
 
-    assert archivo_temporal.read_text(encoding="utf-8") == contenido_original
+    monkeypatch.setattr(type(archivo_temporal), "replace", denegar_reemplazo)
 
-
-def test_detectar_duplicados_insensible_a_mayusculas_y_espacios(registros_base):
-    assert almacenamiento.existe_duplicado(registros_base, "2026-05-10", "  centro ") is True
-    assert almacenamiento.existe_duplicado(registros_base, "2026-05-10", "Sur") is False
-    assert (
-        almacenamiento.existe_duplicado(
-            registros_base, "2026-05-10", "CENTRO", excluir_indice=0
-        )
-        is False
-    )
+    assert operacion(datos, *argumentos) is False
+    assert datos == [registro]
+    assert archivo_temporal.read_bytes() == contenido_anterior
+    assert not archivo_temporal.with_suffix(".tmp").exists()
+    assert "Permiso de escritura denegado" in capsys.readouterr().out
 
 
-def test_agregar_registro_duplicado_lanza_error_y_conserva_historico(
-    archivo_temporal, registros_base
+def test_arranque_con_json_corrupto_conserva_el_archivo(
+    archivo_temporal, monkeypatch, capsys
 ):
-    almacenamiento.guardar_datos(registros_base)
-    historico = list(registros_base)
+    import main
 
-    duplicado = {
-        "fecha": "2026-05-10",
-        "zona": "  CENTRO  ",
-        "temperatura": 25.0,
-        "humedad": 40,
-        "viento": 5.0,
-        "lluvia": 0.0,
-    }
+    archivo_temporal.parent.mkdir(parents=True)
+    contenido = b"{json corrupto"
+    archivo_temporal.write_bytes(contenido)
 
-    with pytest.raises(almacenamiento.RegistroDuplicadoError):
-        almacenamiento.agregar_registro(historico, duplicado)
+    def entrada_inesperada(*args):
+        pytest.fail("El menú debe quedar inactivo tras un error de carga")
 
-    assert len(historico) == 2
-    assert almacenamiento.cargar_datos() == registros_base
+    monkeypatch.setattr("builtins.input", entrada_inesperada)
+    main.main()
 
-
-def test_modificar_y_borrar_registro_conservan_historico_si_falla_guardado(
-    archivo_temporal, registros_base, monkeypatch
-):
-    almacenamiento.guardar_datos(registros_base)
-    historico = list(registros_base)
-
-    with monkeypatch.context() as mp:
-        mp.setattr(almacenamiento, "guardar_datos", lambda _datos: False)
-
-        assert almacenamiento.modificar_registro(historico, 0, "temperatura", 99.0) is False
-        assert historico[0]["temperatura"] == 21.5
-
-        assert almacenamiento.borrar_registro(historico, 1) is False
-        assert len(historico) == 2
-
-    assert almacenamiento.cargar_datos() == registros_base
-
-
-def test_guardar_datos_error_escritura_conserva_archivo_previo(
-    archivo_temporal, registros_base, monkeypatch
-):
-    almacenamiento.guardar_datos(registros_base)
-    contenido_previo = archivo_temporal.read_text(encoding="utf-8")
-
-    def romper_replace(self, target):
-        raise OSError("Permiso denegado al reemplazar archivo")
-
-    monkeypatch.setattr(type(archivo_temporal), "replace", romper_replace)
-
-    assert almacenamiento.guardar_datos([]) is False
-    assert archivo_temporal.read_text(encoding="utf-8") == contenido_previo
+    salida = capsys.readouterr().out
+    assert "No se pudieron cargar los datos" in salida
+    assert "datos corruptos" in salida
+    assert archivo_temporal.read_bytes() == contenido

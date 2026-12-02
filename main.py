@@ -21,7 +21,9 @@ CAMPOS_NUMERICOS = {
     "lluvia": ("Lluvia (mm)", validaciones.validar_lluvia),
 }
 
-ERROR_ZONA = (
+ERROR_ZONA = "Zona no válida. Escribe uno de los nombres de la lista."
+
+ERROR_CIUDAD = (
     "\nZona no válida. Revisa las reglas:\n"
     "  • Usa letras o números romanos (ej. Madrid, MADRID, Getafe Sector III).\n"
     "  • Sin dígitos (0-9) ni 3 o más letras iguales seguidas.\n"
@@ -75,9 +77,21 @@ def pedir_numero(mensaje, funcion_validadora, campo):
         )
 
 
+def mostrar_zonas():
+    """Muestra las zonas geográficas disponibles."""
+    print("\n--- ZONAS DE MADRID ---")
+    for numero, zona in enumerate(validaciones.ZONAS, start=1):
+        print(f"{numero}. {zona}")
+
+
 def pedir_zona(prefijo=""):
-    """Solicita una zona geográfica."""
-    return pedir_texto(f"{prefijo}Zona geográfica: ", validaciones.validar_zona, ERROR_ZONA,)
+    """Solicita una zona del catálogo local."""
+    mostrar_zonas()
+    return pedir_texto(
+        f"{prefijo}Zona geográfica: ",
+        validaciones.validar_zona,
+        ERROR_ZONA,
+    )
 
 
 def pedir_campo(campo):
@@ -134,11 +148,7 @@ def consultar_por_zona(datos):
     """Muestra los registros correspondientes a una zona."""
     print("\n--- Consultar datos por zona ---")
 
-    zona_buscada = pedir_texto(
-        "Introduce la zona que quieres consultar: ",
-        validaciones.validar_zona,
-        ERROR_ZONA,
-    )
+    zona_buscada = pedir_zona()
     resultados = almacenamiento.filtrar_por_zona(datos, zona_buscada)
     mostrar_registros(resultados)
 
@@ -164,8 +174,10 @@ def consultar_openmeteo():
     print("\n--- DATOS EXTERNOS OPEN-METEO ---")
 
     ciudad = pedir_texto(
-    "Introduce la zona que quieres consultar: ",
-    validaciones.validar_zona, ERROR_ZONA,)
+        "Introduce la ciudad que quieres consultar: ",
+        validaciones.validar_ciudad,
+        ERROR_CIUDAD,
+    )
 
     coordenadas = obtener_coordenadas(ciudad)
 
@@ -193,7 +205,7 @@ def consultar_openmeteo():
 
     mostrar_datos_openmeteo(datos, ciudad)
 
-def mostrar_registros(registros,inicio=1):
+def mostrar_registros(registros, inicio=1):
     """Muestra una lista de registros de forma legible."""
     if not registros:
         print("No se han encontrado registros.")

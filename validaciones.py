@@ -1,17 +1,47 @@
 """Comprueba que los datos de una medición climática sean válidos."""
-from datetime import date
+import json
 import math
 import re
+from datetime import date
+from pathlib import Path
 
 # Rangos válidos (mínimo, máximo), ambos incluidos. Se definen en un solo
 # sitio para que código, mensajes y tests no se contradigan.
 RANGOS = {
-    "temperatura": (-50, 50),  # °C
+    "temperatura": (-20, 50),  # °C
     "humedad": (0, 100),       # %
     "viento": (0, 250),        # km/h
-    "lluvia": (0, 800),        # mm
+    "lluvia": (0, 100),        # mm
 }
 
+
+ARCHIVO_ZONAS = Path(__file__).resolve().parent / "data" / "zonas_madrid.json"
+
+
+def cargar_zonas():
+    """Lee el catálogo local de zonas meteorológicas de Madrid."""
+    with ARCHIVO_ZONAS.open(encoding="utf-8") as archivo:
+        catalogo = json.load(archivo)
+
+    zonas = catalogo.get("zonas") if isinstance(catalogo, dict) else None
+    if not isinstance(zonas, list) or not zonas or not all(
+        isinstance(nombre, str) and nombre.strip() for nombre in zonas
+    ):
+        raise ValueError(f"{ARCHIVO_ZONAS} debe contener una lista de zonas válidas.")
+
+    return zonas
+
+
+ZONAS = cargar_zonas()
+
+
+def validar_zona(zona):
+    """Comprueba si la zona pertenece al catálogo de Madrid."""
+    if not isinstance(zona, str):
+        return False
+
+    nombre_buscado = zona.strip().casefold()
+    return any(nombre.casefold() == nombre_buscado for nombre in ZONAS)
 
 def _es_numero_finito(valor):
     """Comprueba que valor sea int o float finito y no booleano."""
@@ -68,11 +98,12 @@ def _es_token_valido(token):
     return _PATRON_PALABRA_VALIDA.fullmatch(token) is not None
 
 
-def validar_zona(zona):
-    if not isinstance(zona, str):
+def validar_ciudad(ciudad):
+    """Valida el nombre que se enviará al geocodificador."""
+    if not isinstance(ciudad, str):
         return False
 
-    zona_limpia = re.sub(r"\s+", " ", zona.strip())
+    zona_limpia = re.sub(r"\s+", " ", ciudad.strip())
 
     if not (2 <= len(zona_limpia) <= 80):
         return False
@@ -82,10 +113,7 @@ def validar_zona(zona):
         return False
 
     sin_separadores = re.sub(r"[ '-]", "", zona_limpia).lower()
-    if len(set(sin_separadores)) == 1:
-        return False
-
-    return True
+    return len(set(sin_separadores)) > 1
 
 
 def validar_fecha(fecha):
