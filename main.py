@@ -107,22 +107,22 @@ def mostrar_zonas():
 
 
 def pedir_zona(prefijo=""):
-    """Solicita una zona mediante selección numérica."""
+    """Solicita una zona del catálogo por número o nombre."""
+    zonas = validaciones.ZONAS
+    por_numero = {str(numero): zona for numero, zona in enumerate(zonas, 1)}
+    por_nombre = {zona.casefold(): zona for zona in zonas}
 
-    opciones = {str(numero): zona for numero, zona in enumerate(validaciones.ZONAS, 1)}
     while True:
         mostrar_zonas()
-
         opcion = input(
-            f"{prefijo}Selecciona una zona (1-{len(validaciones.ZONAS)}): "
+            f"{prefijo}Selecciona una zona (1-{len(zonas)}) o escribe su nombre: "
         ).strip()
+        zona = por_numero.get(opcion) or por_nombre.get(opcion.casefold())
+        if zona is not None:
+            return zona
 
-        if opcion in opciones:
-            return opciones[opcion]
-
-        print("Opción no válida.")
+        print("Zona no válida. Indica un número o nombre de la lista.")
         logger.warning("Selección de zona no válida.")
-
 
 
 def pedir_campo(campo):
@@ -239,7 +239,11 @@ def consultar_openmeteo():
         fecha_fin
     )
 
-    if not datos or "daily" not in datos:
+    if datos is None:
+        logger.warning("La consulta a Open-Meteo no se completó para %s.", ciudad)
+        return
+
+    if "daily" not in datos:
         print("No se encontraron datos meteorológicos para esa consulta.")
         logger.warning("Open-Meteo no devolvió datos diarios para %s.", ciudad)
         return
@@ -307,12 +311,17 @@ def modificar_registro(datos):
 
     opcion = input(f"Selecciona un campo (1-{len(CAMPOS_MENU)}): ").strip()
 
-    campos = {str(numero): campo for numero, campo in enumerate(CAMPOS_MENU, 1)}
-    if opcion not in campos:
+    try:
+        numero = int(opcion)
+    except ValueError:
         print("Opción no válida.")
         return
 
-    campo = campos[opcion]
+    if not opcion.isdecimal() or not 1 <= numero <= len(CAMPOS_MENU):
+        print("Opción no válida.")
+        return
+
+    campo = CAMPOS_MENU[numero - 1]
     nuevo_valor = pedir_campo(campo)
 
     try:
