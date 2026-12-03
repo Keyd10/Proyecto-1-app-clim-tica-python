@@ -88,11 +88,67 @@
         "lluvia": 10.0
     },
     {
-        "fecha": "2026-10-15",
+        "fecha": "2026-10-11",
+        "zona": "Madrid",
+        "temperatura": -40.0,
+        "humedad": 100.0,
+        "viento": 250.0,
+        "lluvia": 0.0
+    },
+    {
+        "fecha": "2026-10-10",
+        "zona": "madrid",
+        "temperatura": 40.0,
+        "humedad": 40.0,
+        "viento": 40.0,
+        "lluvia": 40.0
+    },
+    {
+        "fecha": "2026-10-10",
+        "zona": "Paris",
+        "temperatura": 40.0,
+        "humedad": 50.0,
+        "viento": 40.0,
+        "lluvia": 40.0
+    },
+    {
+        "fecha": "2026-10-10",
+        "zona": "Madrid Capital",
+        "temperatura": 50.0,
+        "humedad": 50.0,
+        "viento": 50.0,
+        "lluvia": 50.0
+    },
+    {
+        "fecha": "2026-12-03",
+        "zona": "Madrid Capital",
+        "temperatura": 50.0,
+        "humedad": 50.0,
+        "viento": 50.0,
+        "lluvia": 50.0
+    },
+    {
+        "fecha": "2026-12-03",
+        "zona": "Corredor del Henares",
+        "temperatura": 50.0,
+        "humedad": 50.0,
+        "viento": 50.0,
+        "lluvia": 50.0
+    },
+    {
+        "fecha": "2026-12-02",
+        "zona": "Corredor del Henares",
+        "temperatura": 50.0,
+        "humedad": 50.0,
+        "viento": 50.0,
+        "lluvia": 50.0
+    },
+    {
+        "fecha": "2026-10-02",
         "zona": "Madrid",
         "temperatura": 50.0,
-        "humedad": 100.0,
-        "viento": 10.0,
-        "lluvia": 10.0
+        "humedad": 50.0,
+        "viento": 50.0,
+        "lluvia": 50.0
     }
 ]
