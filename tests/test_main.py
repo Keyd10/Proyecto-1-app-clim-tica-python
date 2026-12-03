@@ -109,3 +109,14 @@ def test_consultas_muestran_alertas(monkeypatch, registro, capsys):
     simular_entradas(monkeypatch, registro["zona"])
     main.consultar_por_zona(datos)
     assert "[ALERTA] Lluvia" in capsys.readouterr().out
+
+
+def test_edicion_con_campo_invalido_permite_seguir_consultando(monkeypatch, registro, capsys):
+    assert almacenamiento.guardar_datos([registro])
+    simular_entradas(monkeypatch, "5", "1", "²", "2", registro["zona"], "7")
+    main.main()
+    salida = capsys.readouterr().out
+    assert "Opción no válida." in salida
+    assert "Consultar datos por zona ---" in salida
+    assert "Aplicación finalizada." in salida
+    assert almacenamiento.cargar_datos() == [registro]

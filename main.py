@@ -201,7 +201,9 @@ def consultar_openmeteo():
         fecha_fin
     )
 
-    if not datos or "daily" not in datos:
+    if datos is None:
+        return
+    if "daily" not in datos:
         print("No se encontraron datos meteorológicos para esa consulta.")
         return
 
@@ -266,11 +268,17 @@ def modificar_registro(datos):
 
     opcion = input(f"Selecciona un campo (1-{len(CAMPOS_MENU)}): ").strip()
 
-    if not opcion.isdigit() or not 1 <= int(opcion) <= len(CAMPOS_MENU):
+    try:
+        numero = int(opcion)
+    except ValueError:
         print("Opción no válida.")
         return
 
-    campo = CAMPOS_MENU[int(opcion) - 1]
+    if not opcion.isdecimal() or not 1 <= numero <= len(CAMPOS_MENU):
+        print("Opción no válida.")
+        return
+
+    campo = CAMPOS_MENU[numero - 1]
     nuevo_valor = pedir_campo(campo)
 
     try:
