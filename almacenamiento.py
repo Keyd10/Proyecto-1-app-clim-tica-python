@@ -1,5 +1,7 @@
+"""Gestión de persistencia JSON y operaciones sobre registros meteorológicos."""
 import json
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 
 # Ruta independiente del directorio de trabajo
 ARCHIVO_DATOS = (
@@ -9,18 +11,31 @@ ARCHIVO_DATOS = (
 )
 
 
+CAMPOS = ("fecha", "zona", "temperatura", "humedad", "viento", "lluvia")
+
+
+class RegistroDuplicadoError(ValueError):
+    """Se lanza cuando ya existe una medición para la misma fecha y zona."""
+
+
+def _normalizar_texto(texto):
+    """Normaliza cadenas para comparaciones sin espacios ni mayúsculas."""
+    return texto.strip().casefold()
+
+
 def cargar_datos():
     """Carga los registros existentes.
 
     Devuelve una lista vacía si el archivo no existe.
-    Si el archivo es inválido, genera una excepción.
+    Si el archivo es inválido o está corrupto, lanza ValueError.
     """
     try:
         with ARCHIVO_DATOS.open("r", encoding="utf-8") as archivo:
             datos = json.load(archivo)
-
     except FileNotFoundError:
         return []
+    except json.JSONDecodeError as error:
+        raise ValueError("El archivo JSON contiene datos corruptos.") from error
 
     if not isinstance(datos, list):
         raise ValueError("El JSON debe contener una lista.")
@@ -38,20 +53,26 @@ def cargar_datos():
 
 def guardar_datos(datos):
     """Guarda los registros mediante escritura atómica."""
-    archivo_temporal = ARCHIVO_DATOS.with_suffix(".tmp")
+    archivo_temporal = None
 
     try:
-        ARCHIVO_DATOS.parent.mkdir(
-            parents=True, exist_ok=True
-        )
+        ARCHIVO_DATOS.parent.mkdir(parents=True, exist_ok=True)
 
-        with archivo_temporal.open("w", encoding="utf-8") as archivo:
+        with NamedTemporaryFile(
+            mode="w",
+            encoding="utf-8",
+            dir=ARCHIVO_DATOS.parent,
+            prefix=f".{ARCHIVO_DATOS.name}.",
+            suffix=".tmp",
+            delete=False,
+        ) as archivo:
+            archivo_temporal = Path(archivo.name)
             json.dump(
                 datos,
                 archivo,
                 ensure_ascii=False,
                 indent=4,
-                allow_nan=False
+                allow_nan=False,
             )
 
         archivo_temporal.replace(ARCHIVO_DATOS)
@@ -63,59 +84,102 @@ def guardar_datos(datos):
 
     finally:
         try:
-            archivo_temporal.unlink(missing_ok=True)
+            if archivo_temporal is not None:
+                archivo_temporal.unlink(missing_ok=True)
         except OSError:
             pass
 
 
-def existe_duplicado(datos, fecha, zona):
+def existe_duplicado(datos, fecha, zona, excluir_indice=None):
     """Comprueba si ya existe un registro con esa fecha y zona."""
-    zona_normalizada = zona.strip().casefold()
+    fecha_normalizada = fecha.strip() if isinstance(fecha, str) else fecha
+    zona_normalizada = _normalizar_texto(zona) if isinstance(zona, str) else ""
 
-    for registro in datos:
-        if (
-            registro.get("fecha") == fecha
-            and registro.get("zona", "").strip().casefold()
-            == zona_normalizada
-        ):
+    for indice, registro in enumerate(datos):
+        if excluir_indice is not None and indice == excluir_indice:
+            continue
+
+        fecha_registro = registro.get("fecha")
+        if isinstance(fecha_registro, str):
+            fecha_registro = fecha_registro.strip()
+
+        zona_registro = _normalizar_texto(registro.get("zona", ""))
+
+        if fecha_registro == fecha_normalizada and zona_registro == zona_normalizada:
             return True
 
     return False
-RANGOS_METEOROLOGICOS = {
-    "temperatura": (-20.0, 50.0, "°C"),
-    "humedad": (0.0, 100.0, "%"),
-    "viento": (0.0, 150.0, "km/h"),
-    "lluvia": (0.0, None, "mm"),
-}
 
 
-def formatear_error_validacion(campo: str, valor=None, motivo: str = "rango") -> str:
-    """Devuelve un mensaje explicando el error y el rango o formato válido."""
-    campo_limpio = campo.strip().lower()
+def agregar_registro(datos, registro):
+    """Valida duplicados, guarda el nuevo registro y actualiza `datos`."""
+    fecha = registro["fecha"]
+    zona = registro["zona"]
 
-    if campo_limpio in RANGOS_METEOROLOGICOS:
-        minimo, maximo, unidad = RANGOS_METEOROLOGICOS[campo_limpio]
-        rango_texto = (
-            f"entre {minimo} y {maximo} {unidad}"
-            if maximo is not None
-            else f"mayor o igual que {minimo} {unidad}"
+    if existe_duplicado(datos, fecha, zona):
+        raise RegistroDuplicadoError(
+            f"Ya existe un registro para {fecha} en la zona {zona}."
         )
-        if motivo == "tipo":
-            return f"'{campo_limpio}' debe ser un número (rango válido: {rango_texto})."
-        actual = f" ({valor} {unidad})" if valor is not None else ""
-        return f"'{campo_limpio}'{actual} fuera de rango. Debe estar {rango_texto}."
 
-    if campo_limpio == "fecha":
-        return "La 'fecha' debe tener formato AAAA-MM-DD (ej. 2026-11-27)."
+    if guardar_datos([*datos, registro]):
+        datos.append(registro)
+        return True
 
-    if campo_limpio == "zona":
-        return "La 'zona' no puede estar vacía."
-
-    return f"Valor no válido en '{campo}'. Revísalo e inténtalo de nuevo."
+    return False
 
 
-def mostrar_error_y_preparar_reintento(mensaje: str) -> str:
-    """Muestra el error en pantalla e indica que se puede reintentar."""
-    print(f"\n[ERROR] {mensaje}")
-    print("Vuelve a introducir el dato para continuar.\n")
-    return mensaje
+def modificar_registro(datos, indice, campo, nuevo_valor):
+    """Modifica un campo del registro indicado y guarda los cambios."""
+    if not (0 <= indice < len(datos)):
+        raise IndexError("Índice de registro fuera de rango.")
+
+    if campo not in CAMPOS:
+        raise ValueError(f"Campo desconocido: {campo!r}.")
+
+    registro_actualizado = datos[indice].copy()
+    registro_actualizado[campo] = nuevo_valor
+
+    if campo in ("fecha", "zona") and existe_duplicado(
+        datos,
+        registro_actualizado.get("fecha"),
+        registro_actualizado.get("zona"),
+        excluir_indice=indice,
+    ):
+        raise RegistroDuplicadoError(
+            f"Ya existe un registro para {registro_actualizado.get('fecha')} "
+            f"en la zona {registro_actualizado.get('zona')}."
+        )
+
+    datos_actualizados = datos.copy()
+    datos_actualizados[indice] = registro_actualizado
+
+    if guardar_datos(datos_actualizados):
+        datos[indice] = registro_actualizado
+        return True
+
+    return False
+
+
+def borrar_registro(datos, indice):
+    """Elimina el registro en `indice` si el guardado en disco tiene éxito."""
+    if not (0 <= indice < len(datos)):
+        raise IndexError("Índice de registro fuera de rango.")
+
+    datos_actualizados = datos.copy()
+    datos_actualizados.pop(indice)
+
+    if guardar_datos(datos_actualizados):
+        datos.pop(indice)
+        return True
+
+    return False
+
+
+def filtrar_por_zona(datos, zona):
+    """Devuelve los registros correspondientes a una zona sin distinguir mayúsculas."""
+    zona_buscada = _normalizar_texto(zona)
+    return [
+        registro
+        for registro in datos
+        if _normalizar_texto(registro.get("zona", "")) == zona_buscada
+    ]

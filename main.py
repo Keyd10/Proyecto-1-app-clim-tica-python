@@ -1,7 +1,5 @@
 """Interfaz de consola para la aplicación meteorológica."""
-import logging
 import time
-from pathlib import Path
 
 import almacenamiento
 import validaciones
@@ -13,24 +11,6 @@ from openmeteo import (
     mostrar_datos_openmeteo
 )
 
-logger = logging.getLogger(__name__)
-ARCHIVO_LOG = Path(__file__).resolve().parent / "data" / "app.log"
-
-
-def configurar_logs():
-    """Configura el registro al ejecutar la aplicación."""
-    configuracion = {
-        "level": logging.INFO,
-        "format": "%(asctime)s - %(levelname)s - %(message)s",
-    }
-    try:
-        ARCHIVO_LOG.parent.mkdir(parents=True, exist_ok=True)
-        logging.basicConfig(filename=ARCHIVO_LOG, encoding="utf-8", **configuracion)
-    except OSError as error:
-        logging.basicConfig(**configuracion)
-        logger.warning("No se pudo abrir el archivo de logs: %s", error)
-
-
 # Segundos que dura la carga simulada del histórico (0 para desactivarla)
 SEGUNDOS_CARGA = 1
 
@@ -41,6 +21,8 @@ CAMPOS_NUMERICOS = {
     "viento": ("Velocidad del viento (km/h)", validaciones.validar_viento),
     "lluvia": ("Lluvia (mm)", validaciones.validar_lluvia),
 }
+
+ERROR_ZONA = "Zona no válida. Escribe uno de los nombres de la lista."
 
 ERROR_CIUDAD = (
     "\nZona no válida. Revisa las reglas:\n"
@@ -66,7 +48,6 @@ def pedir_texto(
             return valor
 
         print(mensaje_error)
-        logger.warning("Entrada de texto no válida.")
 
 
 def pedir_fecha(mensaje="Fecha (AAAA-MM-DD): "):
@@ -77,7 +58,6 @@ def pedir_fecha(mensaje="Fecha (AAAA-MM-DD): "):
             return fecha
 
         print("Fecha no válida. Tiene que estar entre 2021-01-01 y hoy con formato YYYY-MM-DD.")
-        logger.warning("Fecha no válida.")
 
 def pedir_numero(mensaje, funcion_validadora, campo):
     while True:
@@ -87,7 +67,6 @@ def pedir_numero(mensaje, funcion_validadora, campo):
             numero = float(entrada)
         except ValueError:
             print("Introduce un número válido.")
-            logger.warning("Entrada no numérica para %s.", campo)
             continue
 
         if funcion_validadora(numero):
@@ -123,6 +102,13 @@ def pedir_zona(prefijo=""):
 
         print("Zona no válida. Indica un número o nombre de la lista.")
         logger.warning("Selección de zona no válida.")
+    """Solicita una zona del catálogo local."""
+    mostrar_zonas()
+    return pedir_texto(
+        f"{prefijo}Zona geográfica: ",
+        validaciones.validar_zona,
+        ERROR_ZONA,
+    )
 
 
 def pedir_campo(campo):
@@ -146,7 +132,6 @@ def registrar_dato(datos):
 
         if almacenamiento.existe_duplicado(datos, fecha, zona):
             print(f"Ya existe un registro para {fecha} en la zona {zona}.")
-            logger.warning("Alta duplicada para %s en %s.", fecha, zona)
         else:
             registro: dict[str, str | float] = {
                 "fecha": fecha,
@@ -170,6 +155,10 @@ def registrar_dato(datos):
                     logger.error("No se pudo guardar el alta para %s en %s.", fecha, zona)
             except almacenamiento.RegistroDuplicadoError as error:
                 logger.warning("Operación rechazada por duplicado: %s", error)
+                    mostrar_alertas(registro)
+                else:
+                    print("No se pudo guardar el registro.")
+            except almacenamiento.RegistroDuplicadoError as error:
                 print(error)
 
         otra = input(
@@ -187,7 +176,6 @@ def consultar_por_zona(datos):
     zona_buscada = pedir_zona()
     resultados = almacenamiento.filtrar_por_zona(datos, zona_buscada)
     mostrar_registros(resultados)
-    logger.info("Consulta local de %s: %d registros.", zona_buscada, len(resultados))
 
 
 def simular_carga(mensaje="Cargando datos", segundos=SEGUNDOS_CARGA):
@@ -203,7 +191,6 @@ def consultar_historico(datos):
     """Muestra todos los registros guardados."""
     print("\n--- Histórico meteorológico ---")
     simular_carga()
-    logger.info("Consulta del histórico local: %d registros.", len(datos))
     mostrar_registros(datos)
 
 def consultar_openmeteo():
@@ -220,7 +207,6 @@ def consultar_openmeteo():
     coordenadas = obtener_coordenadas(ciudad)
 
     if coordenadas is None:
-        logger.warning("Open-Meteo no encontró coordenadas para %s.", ciudad)
         return
 
     print("\n--- Seleccione el rango de fechas que desea consultar ---")
@@ -250,11 +236,16 @@ def consultar_openmeteo():
 
     mostrar_datos_openmeteo(datos, ciudad)
     logger.info("Consulta a Open-Meteo para %s del %s al %s.", ciudad, fecha_inicio, fecha_fin)
+        return
+    if "daily" not in datos:
+        print("No se encontraron datos meteorológicos para esa consulta.")
+        return
+
+    mostrar_datos_openmeteo(datos, ciudad)
 
 def mostrar_alertas(registro):
     """Muestra una línea por cada alerta activa."""
     for aviso in evaluar_alertas(registro):
-        logger.warning("Alerta meteorológica: %s", aviso)
         print(f"  [ALERTA] {aviso}")
 
 
@@ -333,6 +324,9 @@ def modificar_registro(datos):
             logger.error("No se pudo modificar el registro %d.", indice + 1)
     except almacenamiento.RegistroDuplicadoError as error:
         logger.warning("Operación rechazada por duplicado: %s", error)
+        else:
+            print("No se pudieron guardar los cambios.")
+    except almacenamiento.RegistroDuplicadoError as error:
         print(error)
 
 
@@ -353,7 +347,6 @@ def borrar_registro(datos):
 
     if confirmacion != "s":
         print("Operación cancelada.")
-        logger.info("Borrado cancelado para el registro %d.", indice + 1)
         return
 
     if almacenamiento.borrar_registro(datos, indice):
@@ -362,6 +355,8 @@ def borrar_registro(datos):
     else:
         print("No se pudo guardar el borrado.")
         logger.error("No se pudo borrar el registro %d.", indice + 1)
+    else:
+        print("No se pudo guardar el borrado.")
 
 
 def mostrar_menu():
@@ -379,12 +374,10 @@ def mostrar_menu():
 
 def main():
     """Función principal: controla el menú de la aplicación."""
-    logger.info("Aplicación iniciada.")
     try:
         datos = almacenamiento.cargar_datos()
     except (OSError, ValueError) as error:
         print(f"No se pudieron cargar los datos: {error}")
-        logger.error("No se pudieron cargar los datos: %s", error)
         return
 
     acciones = {
