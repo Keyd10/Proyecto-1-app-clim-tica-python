@@ -3,6 +3,7 @@ import time
 
 import almacenamiento
 import validaciones
+from alertas import evaluar_alertas
 
 from openmeteo import (
     obtener_coordenadas,
@@ -131,6 +132,7 @@ def registrar_dato(datos):
             try:
                 if almacenamiento.agregar_registro(datos, registro):
                     print("Registro guardado correctamente.")
+                    mostrar_alertas(registro)
                 else:
                     print("No se pudo guardar el registro.")
             except almacenamiento.RegistroDuplicadoError as error:
@@ -205,6 +207,12 @@ def consultar_openmeteo():
 
     mostrar_datos_openmeteo(datos, ciudad)
 
+def mostrar_alertas(registro):
+    """Muestra una línea por cada alerta activa."""
+    for aviso in evaluar_alertas(registro):
+        print(f"  [ALERTA] {aviso}")
+
+
 def mostrar_registros(registros, inicio=1):
     """Muestra una lista de registros de forma legible."""
     if not registros:
@@ -220,6 +228,7 @@ def mostrar_registros(registros, inicio=1):
         print(f"  Humedad:      {registro.get('humedad', 'No disponible')} %")
         print(f"  Viento:       {registro.get('viento', 'No disponible')} km/h")
         print(f"  Lluvia:       {registro.get('lluvia', 'No disponible')} mm")
+        mostrar_alertas(registro)
 
 
 def seleccionar_registro(datos):
