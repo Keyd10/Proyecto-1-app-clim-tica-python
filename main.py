@@ -86,6 +86,22 @@ def mostrar_zonas():
 
 
 def pedir_zona(prefijo=""):
+    """Solicita una zona del catálogo por número o nombre."""
+    zonas = validaciones.ZONAS
+    por_numero = {str(numero): zona for numero, zona in enumerate(zonas, 1)}
+    por_nombre = {zona.casefold(): zona for zona in zonas}
+
+    while True:
+        mostrar_zonas()
+        opcion = input(
+            f"{prefijo}Selecciona una zona (1-{len(zonas)}) o escribe su nombre: "
+        ).strip()
+        zona = por_numero.get(opcion) or por_nombre.get(opcion.casefold())
+        if zona is not None:
+            return zona
+
+        print("Zona no válida. Indica un número o nombre de la lista.")
+        logger.warning("Selección de zona no válida.")
     """Solicita una zona del catálogo local."""
     mostrar_zonas()
     return pedir_texto(
@@ -132,6 +148,13 @@ def registrar_dato(datos):
             try:
                 if almacenamiento.agregar_registro(datos, registro):
                     print("Registro guardado correctamente.")
+                    logger.info("Alta guardada para %s en %s.", fecha, zona)
+                    mostrar_alertas(registro)
+                else:
+                    print("No se pudo guardar el registro.")
+                    logger.error("No se pudo guardar el alta para %s en %s.", fecha, zona)
+            except almacenamiento.RegistroDuplicadoError as error:
+                logger.warning("Operación rechazada por duplicado: %s", error)
                     mostrar_alertas(registro)
                 else:
                     print("No se pudo guardar el registro.")
@@ -194,6 +217,7 @@ def consultar_openmeteo():
         if fecha_fin >= fecha_inicio:
             break
         print("La fecha final debe ser posterior o igual a la fecha inicial.")
+        logger.warning("Rango de fechas invertido para Open-Meteo.")
 
     datos = obtener_datos_openmeteo(
         ciudad,
@@ -202,6 +226,16 @@ def consultar_openmeteo():
     )
 
     if datos is None:
+        logger.warning("La consulta a Open-Meteo no se completó para %s.", ciudad)
+        return
+
+    if "daily" not in datos:
+        print("No se encontraron datos meteorológicos para esa consulta.")
+        logger.warning("Open-Meteo no devolvió datos diarios para %s.", ciudad)
+        return
+
+    mostrar_datos_openmeteo(datos, ciudad)
+    logger.info("Consulta a Open-Meteo para %s del %s al %s.", ciudad, fecha_inicio, fecha_fin)
         return
     if "daily" not in datos:
         print("No se encontraron datos meteorológicos para esa consulta.")
@@ -284,6 +318,12 @@ def modificar_registro(datos):
     try:
         if almacenamiento.modificar_registro(datos, indice, campo, nuevo_valor):
             print("Registro modificado correctamente.")
+            logger.info("Modificado el campo %s del registro %d.", campo, indice + 1)
+        else:
+            print("No se pudieron guardar los cambios.")
+            logger.error("No se pudo modificar el registro %d.", indice + 1)
+    except almacenamiento.RegistroDuplicadoError as error:
+        logger.warning("Operación rechazada por duplicado: %s", error)
         else:
             print("No se pudieron guardar los cambios.")
     except almacenamiento.RegistroDuplicadoError as error:
@@ -311,6 +351,10 @@ def borrar_registro(datos):
 
     if almacenamiento.borrar_registro(datos, indice):
         print("Registro eliminado correctamente.")
+        logger.info("Eliminado el registro %d.", indice + 1)
+    else:
+        print("No se pudo guardar el borrado.")
+        logger.error("No se pudo borrar el registro %d.", indice + 1)
     else:
         print("No se pudo guardar el borrado.")
 
@@ -351,14 +395,19 @@ def main():
             opcion = input("Selecciona una opción (1-7): ").strip()
 
             if opcion in acciones:
+                logger.info("Opción de menú seleccionada: %s.", opcion)
                 acciones[opcion](datos)
             elif opcion == "7":
                 print("Aplicación finalizada. ¡Hasta pronto!")
+                logger.info("Aplicación cerrada normalmente.")
                 break
             else:
                 print("Opción no válida. Selecciona una opción del 1 al 7.")
+                logger.warning("Opción de menú no válida.")
     except (EOFError, KeyboardInterrupt):
         print("\nAplicación interrumpida. ¡Hasta pronto!")
+        logger.info("Aplicación interrumpida.")
 
 if __name__ == "__main__":
+    configurar_logs()
     main()
