@@ -42,8 +42,6 @@ CAMPOS_NUMERICOS = {
     "lluvia": ("Lluvia (mm)", validaciones.validar_lluvia),
 }
 
-ERROR_ZONA = "Zona no válida. Escribe uno de los nombres de la lista."
-
 ERROR_CIUDAD = (
     "\nZona no válida. Revisa las reglas:\n"
     "  • Usa letras o números romanos (ej. Madrid, MADRID, Getafe Sector III).\n"
@@ -109,13 +107,22 @@ def mostrar_zonas():
 
 
 def pedir_zona(prefijo=""):
-    """Solicita una zona del catálogo local."""
-    mostrar_zonas()
-    return pedir_texto(
-        f"{prefijo}Zona geográfica: ",
-        validaciones.validar_zona,
-        ERROR_ZONA,
-    )
+    """Solicita una zona mediante selección numérica."""
+
+    opciones = {str(numero): zona for numero, zona in enumerate(validaciones.ZONAS, 1)}
+    while True:
+        mostrar_zonas()
+
+        opcion = input(
+            f"{prefijo}Selecciona una zona (1-{len(validaciones.ZONAS)}): "
+        ).strip()
+
+        if opcion in opciones:
+            return opciones[opcion]
+
+        print("Opción no válida.")
+        logger.warning("Selección de zona no válida.")
+
 
 
 def pedir_campo(campo):
@@ -213,6 +220,7 @@ def consultar_openmeteo():
     coordenadas = obtener_coordenadas(ciudad)
 
     if coordenadas is None:
+        logger.warning("Open-Meteo no encontró coordenadas para %s.", ciudad)
         return
 
     print("\n--- Seleccione el rango de fechas que desea consultar ---")
@@ -223,6 +231,7 @@ def consultar_openmeteo():
         if fecha_fin >= fecha_inicio:
             break
         print("La fecha final debe ser posterior o igual a la fecha inicial.")
+        logger.warning("Rango de fechas invertido para Open-Meteo.")
 
     datos = obtener_datos_openmeteo(
         ciudad,
@@ -232,6 +241,7 @@ def consultar_openmeteo():
 
     if not datos or "daily" not in datos:
         print("No se encontraron datos meteorológicos para esa consulta.")
+        logger.warning("Open-Meteo no devolvió datos diarios para %s.", ciudad)
         return
 
     mostrar_datos_openmeteo(datos, ciudad)
@@ -297,11 +307,12 @@ def modificar_registro(datos):
 
     opcion = input(f"Selecciona un campo (1-{len(CAMPOS_MENU)}): ").strip()
 
-    if not opcion.isdigit() or not 1 <= int(opcion) <= len(CAMPOS_MENU):
+    campos = {str(numero): campo for numero, campo in enumerate(CAMPOS_MENU, 1)}
+    if opcion not in campos:
         print("Opción no válida.")
         return
 
-    campo = CAMPOS_MENU[int(opcion) - 1]
+    campo = campos[opcion]
     nuevo_valor = pedir_campo(campo)
 
     try:
