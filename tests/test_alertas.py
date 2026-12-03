@@ -17,11 +17,31 @@ def test_alerta_solo_si_supera_el_umbral(detectar_alerta, umbral, diferencia, al
 
 
 @pytest.mark.parametrize(
+    "verificar, limite",
+    [
+        (alertas.verificar_alerta_calor, 35),
+        (alertas.verificar_alerta_calor_extremo, 38),
+        (alertas.verificar_alerta_viento, 70),
+        (alertas.verificar_alerta_lluvia, 30),
+    ],
+)
+def test_verificar_alerta_con_umbral_del_proyecto(verificar, limite):
+    assert verificar(limite - 0.1) is False
+    assert verificar(limite) is False
+    assert verificar(limite + 0.1) is True
+
+
+@pytest.mark.parametrize(
     "medicion, esperadas",
     [
         ({"temperatura": 35, "viento": 70, "lluvia": 30}, []),
         ({"temperatura": 36, "viento": 71, "lluvia": 31}, ["Calor", "Viento", "Lluvia"]),
         ({"temperatura": None, "viento": 71}, ["Viento"]),
+        ({"temperatura": 38}, ["Calor"]),
+        (
+            {"temperatura": 38.1, "viento": 71, "lluvia": 31},
+            ["Calor", "Calor extremo para trabajadores", "Viento", "Lluvia"],
+        ),
     ],
 )
 def test_evaluar_alertas(medicion, esperadas):
