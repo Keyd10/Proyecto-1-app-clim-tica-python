@@ -35,6 +35,30 @@ def test_zona_desconocida_no_consulta_el_historico(monkeypatch, capsys, respuest
 
     assert openmeteo.obtener_datos_openmeteo("Desconocida", "2026-11-24", "2026-11-24") is None
     assert peticion.call_args_list == [
-        call("https://geocoding-api.open-meteo.com/v1/search?name=Desconocida")
+        call("https://geocoding-api.open-meteo.com/v1/search?name=Desconocida", timeout=openmeteo.TIEMPO_ESPERA)
     ]
     assert "No se encontraron datos para esa zona" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("fallo_en_historico", [False, True])
+def test_fallo_de_conexion_devuelve_el_control_al_menu(monkeypatch, capsys, fallo_en_historico):
+    import main
+
+    coordenadas = Mock()
+    coordenadas.json.return_value = {"results": [{"latitude": 40.4, "longitude": -3.7}]}
+    error = openmeteo.requests.ConnectionError("sin conexión")
+    respuestas = [coordenadas, coordenadas, error] if fallo_en_historico else [error]
+    monkeypatch.setattr(openmeteo.requests, "get", Mock(side_effect=respuestas))
+    entradas = ["4", "Madrid"]
+    if fallo_en_historico:
+        entradas.extend(["2024-06-05", "2024-06-06"])
+    entradas.extend(["6", "7"])
+    teclado = iter(entradas)
+    monkeypatch.setattr("builtins.input", lambda mensaje: next(teclado))
+
+    main.main()
+
+    salida = capsys.readouterr().out
+    assert "No se pudo consultar Open-Meteo" in salida
+    assert "No hay registros disponibles." in salida
+    assert "Aplicación finalizada." in salida
