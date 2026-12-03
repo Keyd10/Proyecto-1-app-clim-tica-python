@@ -60,6 +60,14 @@ def test_main_sale_con_7(monkeypatch, capsys):
     assert "Opción no válida" in salida and "Hasta pronto" in salida
 
 
+def test_catalogo_ausente_devuelve_el_control_al_menu(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(validaciones, "ARCHIVO_ZONAS", tmp_path / "ausente.json")
+    simular_entradas(monkeypatch, "2", "7")
+    main.main()
+    salida = capsys.readouterr().out
+    assert "No se pudo leer el catálogo" in salida and "Hasta pronto" in salida
+
+
 def test_borrar_confirmado_persiste(monkeypatch, registro):
     datos = []
     assert almacenamiento.agregar_registro(datos, registro)

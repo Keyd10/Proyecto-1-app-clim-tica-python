@@ -1,5 +1,7 @@
 """Interfaz de consola para la aplicación meteorológica."""
+import logging
 import time
+from pathlib import Path
 
 import almacenamiento
 import validaciones
@@ -10,6 +12,20 @@ from openmeteo import (
     obtener_datos_openmeteo,
     mostrar_datos_openmeteo
 )
+
+logger = logging.getLogger(__name__)
+ARCHIVO_LOG = Path(__file__).resolve().parent / "data" / "app.log"
+
+
+def configurar_logs():
+    formato = "%(asctime)s - %(levelname)s - %(message)s"
+    try:
+        ARCHIVO_LOG.parent.mkdir(parents=True, exist_ok=True)
+        logging.basicConfig(filename=ARCHIVO_LOG, encoding="utf-8", level=logging.INFO, format=formato)
+    except OSError as error:
+        logging.basicConfig(level=logging.INFO, format=formato)
+        logger.warning("No se pudo abrir el archivo de logs: %s", error)
+
 
 # Segundos que dura la carga simulada del histórico (0 para desactivarla)
 SEGUNDOS_CARGA = 1
@@ -78,21 +94,30 @@ def pedir_numero(mensaje, funcion_validadora, campo):
         )
 
 
-def mostrar_zonas():
+def mostrar_zonas(zonas=None):
     """Muestra las zonas geográficas disponibles."""
+    if zonas is None:
+        zonas = validaciones.cargar_zonas()
     print("\n--- ZONAS DE MADRID ---")
-    for numero, zona in enumerate(validaciones.ZONAS, start=1):
+    for numero, zona in enumerate(zonas, start=1):
         print(f"{numero}. {zona}")
+
+
+class CatalogoNoDisponible(Exception):
+    pass
 
 
 def pedir_zona(prefijo=""):
     """Solicita una zona del catálogo por número o nombre."""
-    zonas = validaciones.ZONAS
+    try:
+        zonas = validaciones.cargar_zonas()
+    except (OSError, ValueError) as error:
+        raise CatalogoNoDisponible(f"No se pudo leer el catálogo de zonas: {error}") from error
     por_numero = {str(numero): zona for numero, zona in enumerate(zonas, 1)}
     por_nombre = {zona.casefold(): zona for zona in zonas}
 
     while True:
-        mostrar_zonas()
+        mostrar_zonas(zonas)
         opcion = input(
             f"{prefijo}Selecciona una zona (1-{len(zonas)}) o escribe su nombre: "
         ).strip()
@@ -102,13 +127,6 @@ def pedir_zona(prefijo=""):
 
         print("Zona no válida. Indica un número o nombre de la lista.")
         logger.warning("Selección de zona no válida.")
-    """Solicita una zona del catálogo local."""
-    mostrar_zonas()
-    return pedir_texto(
-        f"{prefijo}Zona geográfica: ",
-        validaciones.validar_zona,
-        ERROR_ZONA,
-    )
 
 
 def pedir_campo(campo):
@@ -155,10 +173,6 @@ def registrar_dato(datos):
                     logger.error("No se pudo guardar el alta para %s en %s.", fecha, zona)
             except almacenamiento.RegistroDuplicadoError as error:
                 logger.warning("Operación rechazada por duplicado: %s", error)
-                    mostrar_alertas(registro)
-                else:
-                    print("No se pudo guardar el registro.")
-            except almacenamiento.RegistroDuplicadoError as error:
                 print(error)
 
         otra = input(
@@ -236,12 +250,6 @@ def consultar_openmeteo():
 
     mostrar_datos_openmeteo(datos, ciudad)
     logger.info("Consulta a Open-Meteo para %s del %s al %s.", ciudad, fecha_inicio, fecha_fin)
-        return
-    if "daily" not in datos:
-        print("No se encontraron datos meteorológicos para esa consulta.")
-        return
-
-    mostrar_datos_openmeteo(datos, ciudad)
 
 def mostrar_alertas(registro):
     """Muestra una línea por cada alerta activa."""
@@ -324,9 +332,6 @@ def modificar_registro(datos):
             logger.error("No se pudo modificar el registro %d.", indice + 1)
     except almacenamiento.RegistroDuplicadoError as error:
         logger.warning("Operación rechazada por duplicado: %s", error)
-        else:
-            print("No se pudieron guardar los cambios.")
-    except almacenamiento.RegistroDuplicadoError as error:
         print(error)
 
 
@@ -355,8 +360,6 @@ def borrar_registro(datos):
     else:
         print("No se pudo guardar el borrado.")
         logger.error("No se pudo borrar el registro %d.", indice + 1)
-    else:
-        print("No se pudo guardar el borrado.")
 
 
 def mostrar_menu():
@@ -396,7 +399,11 @@ def main():
 
             if opcion in acciones:
                 logger.info("Opción de menú seleccionada: %s.", opcion)
-                acciones[opcion](datos)
+                try:
+                    acciones[opcion](datos)
+                except CatalogoNoDisponible as error:
+                    logger.warning("%s", error)
+                    print(error)
             elif opcion == "7":
                 print("Aplicación finalizada. ¡Hasta pronto!")
                 logger.info("Aplicación cerrada normalmente.")

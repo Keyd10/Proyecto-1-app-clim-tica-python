@@ -1,5 +1,6 @@
 """Gestión de persistencia JSON y operaciones sobre registros meteorológicos."""
 import json
+import os
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
@@ -111,6 +112,28 @@ def existe_duplicado(datos, fecha, zona, excluir_indice=None):
     return False
 
 
+def _guardar_si_vigente(anteriores, nuevos):
+    """Comprueba la versión leída y escribe bajo el mismo bloqueo de proceso."""
+    ruta = ARCHIVO_DATOS.with_suffix(".lock")
+    try:
+        ruta.parent.mkdir(parents=True, exist_ok=True)
+        with ruta.open("a+b") as bloqueo:
+            bloqueo.seek(0)
+            if os.name == "nt":
+                import msvcrt
+                msvcrt.locking(bloqueo.fileno(), msvcrt.LK_LOCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(bloqueo, fcntl.LOCK_EX)
+            if cargar_datos() != anteriores:
+                print("El histórico ha cambiado. Reabre la aplicación para cargar la versión actual.")
+                return False
+            return guardar_datos(nuevos)
+    except (OSError, ValueError) as error:
+        print(f"No se pudo actualizar el histórico: {error}")
+        return False
+
+
 def agregar_registro(datos, registro):
     """Valida duplicados, guarda el nuevo registro y actualiza `datos`."""
     fecha = registro["fecha"]
@@ -121,7 +144,7 @@ def agregar_registro(datos, registro):
             f"Ya existe un registro para {fecha} en la zona {zona}."
         )
 
-    if guardar_datos([*datos, registro]):
+    if _guardar_si_vigente(datos, [*datos, registro]):
         datos.append(registro)
         return True
 
@@ -153,7 +176,7 @@ def modificar_registro(datos, indice, campo, nuevo_valor):
     datos_actualizados = datos.copy()
     datos_actualizados[indice] = registro_actualizado
 
-    if guardar_datos(datos_actualizados):
+    if _guardar_si_vigente(datos, datos_actualizados):
         datos[indice] = registro_actualizado
         return True
 
@@ -168,7 +191,7 @@ def borrar_registro(datos, indice):
     datos_actualizados = datos.copy()
     datos_actualizados.pop(indice)
 
-    if guardar_datos(datos_actualizados):
+    if _guardar_si_vigente(datos, datos_actualizados):
         datos.pop(indice)
         return True
 
