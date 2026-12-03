@@ -84,3 +84,28 @@ def test_arranque_sin_permiso_de_lectura(archivo_temporal, monkeypatch, capsys):
     assert "No se pudieron cargar los datos" in salida
     assert "Permiso de lectura denegado" in salida
     assert "Selecciona una opción" not in salida
+
+
+def test_registrar_dato_muestra_alerta_al_guardar(monkeypatch, capsys):
+    simular_entradas(monkeypatch, "2026-11-24", "Madrid Capital", "36", "60", "10", "0", "n")
+    main.registrar_dato([])
+    assert "[ALERTA] Calor" in capsys.readouterr().out
+
+
+def test_registrar_dato_sin_alerta_si_falla_guardado(monkeypatch, capsys):
+    monkeypatch.setattr(almacenamiento, "agregar_registro", lambda datos, registro: False)
+    simular_entradas(monkeypatch, "2026-11-24", "Madrid Capital", "36", "60", "10", "0", "n")
+    main.registrar_dato([])
+    salida = capsys.readouterr().out
+    assert "No se pudo guardar" in salida
+    assert "[ALERTA]" not in salida
+
+
+def test_consultas_muestran_alertas(monkeypatch, registro, capsys):
+    datos = [dict(registro, lluvia=31)]
+    monkeypatch.setattr(main, "simular_carga", lambda *args, **kwargs: None)
+    main.consultar_historico(datos)
+    assert "[ALERTA] Lluvia" in capsys.readouterr().out
+    simular_entradas(monkeypatch, registro["zona"])
+    main.consultar_por_zona(datos)
+    assert "[ALERTA] Lluvia" in capsys.readouterr().out
