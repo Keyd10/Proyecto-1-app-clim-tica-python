@@ -32,7 +32,10 @@ def cargar_zonas():
     return zonas
 
 
-ZONAS = cargar_zonas()
+try:
+    ZONAS = cargar_zonas()
+except (OSError, ValueError):
+    ZONAS = []
 
 
 def validar_zona(zona):

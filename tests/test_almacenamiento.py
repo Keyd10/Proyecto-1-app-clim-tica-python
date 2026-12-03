@@ -38,6 +38,14 @@ def test_duplicado_ignora_mayusculas_y_espacios(registro):
     assert len(datos) == 1
 
 
+def test_sesion_desactualizada_conserva_el_alta_anterior(registro):
+    sesion_a = alm.cargar_datos()
+    sesion_b = alm.cargar_datos()
+    assert alm.agregar_registro(sesion_a, registro)
+    assert not alm.agregar_registro(sesion_b, {**registro, "zona": "Sierra Norte"})
+    assert alm.cargar_datos() == [registro]
+
+
 def test_modificar_a_duplicado_falla(registro):
     datos = []
     alm.agregar_registro(datos, registro)
