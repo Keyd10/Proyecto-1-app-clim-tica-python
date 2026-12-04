@@ -5,7 +5,18 @@ from pathlib import Path
 
 import almacenamiento
 import validaciones
-from alertas import evaluar_alertas
+from pathlib import Path
+import logging
+
+RUTA_LOG = Path(__file__).resolve().parent / "data" / "app.log"
+
+logging.basicConfig(
+    filename=RUTA_LOG,
+    level=logging.INFO,
+    format="%(asctime)s - %(levelname)s - %(message)s"
+)
+
+logger = logging.getLogger(__name__)
 
 from openmeteo import (
     obtener_coordenadas,
@@ -64,6 +75,7 @@ def pedir_texto(
             return valor
 
         print(mensaje_error)
+        logger.warning(f'Ha ingresado mal el mensaje, {mensaje_error}')
 
 
 def pedir_fecha(mensaje="Fecha (AAAA-MM-DD): "):
@@ -74,6 +86,7 @@ def pedir_fecha(mensaje="Fecha (AAAA-MM-DD): "):
             return fecha
 
         print("Fecha no válida. Tiene que estar entre 2021-01-01 y hoy con formato YYYY-MM-DD.")
+        logger.warning(f'Ha ingresado mal la fecha, {mensaje}')
 
 def pedir_numero(mensaje, funcion_validadora, campo):
     while True:
@@ -83,6 +96,7 @@ def pedir_numero(mensaje, funcion_validadora, campo):
             numero = float(entrada)
         except ValueError:
             print("Introduce un número válido.")
+            logger.warning(f'Ha ingresado dato erroneo, {entrada}')
             continue
 
         if funcion_validadora(numero):
@@ -92,6 +106,7 @@ def pedir_numero(mensaje, funcion_validadora, campo):
         print(
             f"Valor no válido. Debe estar entre {minimo} y {maximo}."
         )
+        logger.warning(f'Ha ingresado dato erroneo, {entrada}, {minimo}, {maximo}')
 
 
 def mostrar_zonas(zonas=None):
@@ -108,25 +123,24 @@ class CatalogoNoDisponible(Exception):
 
 
 def pedir_zona(prefijo=""):
-    """Solicita una zona del catálogo por número o nombre."""
-    try:
-        zonas = validaciones.cargar_zonas()
-    except (OSError, ValueError) as error:
-        raise CatalogoNoDisponible(f"No se pudo leer el catálogo de zonas: {error}") from error
-    por_numero = {str(numero): zona for numero, zona in enumerate(zonas, 1)}
-    por_nombre = {zona.casefold(): zona for zona in zonas}
+    """Solicita una zona mediante selección numérica."""
 
     while True:
-        mostrar_zonas(zonas)
-        opcion = input(
-            f"{prefijo}Selecciona una zona (1-{len(zonas)}) o escribe su nombre: "
-        ).strip()
-        zona = por_numero.get(opcion) or por_nombre.get(opcion.casefold())
-        if zona is not None:
-            return zona
+        mostrar_zonas()
 
-        print("Zona no válida. Indica un número o nombre de la lista.")
-        logger.warning("Selección de zona no válida.")
+        opcion = input(
+            f"{prefijo}Selecciona una zona (1-{len(validaciones.ZONAS)}): "
+        ).strip()
+
+        if opcion.isdigit():
+            indice = int(opcion)
+
+            if 1 <= indice <= len(validaciones.ZONAS):
+                return validaciones.ZONAS[indice - 1]
+
+        print("Opción no válida.")
+        logger.warning(f'Ha ingresado una zona erronea, {opcion}')
+        
 
 
 def pedir_campo(campo):
@@ -150,6 +164,7 @@ def registrar_dato(datos):
 
         if almacenamiento.existe_duplicado(datos, fecha, zona):
             print(f"Ya existe un registro para {fecha} en la zona {zona}.")
+            logger.warning(f'Ha ingresado un dato duplicado, {datos}')
         else:
             registro: dict[str, str | float] = {
                 "fecha": fecha,
@@ -166,20 +181,22 @@ def registrar_dato(datos):
             try:
                 if almacenamiento.agregar_registro(datos, registro):
                     print("Registro guardado correctamente.")
-                    logger.info("Alta guardada para %s en %s.", fecha, zona)
-                    mostrar_alertas(registro)
+                    logger.info(f'Ha realizado un alta, {datos}')
                 else:
                     print("No se pudo guardar el registro.")
-                    logger.error("No se pudo guardar el alta para %s en %s.", fecha, zona)
+                    logger.info(f'No ha realizado un alta, {datos}')
             except almacenamiento.RegistroDuplicadoError as error:
                 logger.warning("Operación rechazada por duplicado: %s", error)
                 print(error)
+                logger.warning(f'Ha ingresado un dato erroneo, {datos}')
 
         otra = input(
             "\n¿Deseas registrar otra medición? (s/n): "
         ).strip().lower()
+        logger.info(f'Va a realizar otra alta, {datos}')
 
         if otra != "s":
+            logger.info(f'No va a realizar otra alta, {datos}')
             break
 
 
@@ -189,6 +206,7 @@ def consultar_por_zona(datos):
 
     zona_buscada = pedir_zona()
     resultados = almacenamiento.filtrar_por_zona(datos, zona_buscada)
+    logger.info(f"Ha realizado una consulta de zona,{zona_buscada}")
     mostrar_registros(resultados)
 
 
@@ -205,6 +223,7 @@ def consultar_historico(datos):
     """Muestra todos los registros guardados."""
     print("\n--- Histórico meteorológico ---")
     simular_carga()
+    logger.info(f"Ha realizado una consulta del historico, {datos}")
     mostrar_registros(datos)
 
 def consultar_openmeteo():
@@ -231,7 +250,7 @@ def consultar_openmeteo():
         if fecha_fin >= fecha_inicio:
             break
         print("La fecha final debe ser posterior o igual a la fecha inicial.")
-        logger.warning("Rango de fechas invertido para Open-Meteo.")
+        logger.warning(f'Ha ingresado una fecha fuera del rango permitido, {fecha_fin}')
 
     datos = obtener_datos_openmeteo(
         ciudad,
@@ -245,9 +264,9 @@ def consultar_openmeteo():
 
     if "daily" not in datos:
         print("No se encontraron datos meteorológicos para esa consulta.")
-        logger.warning("Open-Meteo no devolvió datos diarios para %s.", ciudad)
+        logger.info(f'No hay datos registrados para esa zona, {datos}')
         return
-
+    logger.info(f"Ha realizado una consulta de datos openmeteo, {datos} , {ciudad}")
     mostrar_datos_openmeteo(datos, ciudad)
     logger.info("Consulta a Open-Meteo para %s del %s al %s.", ciudad, fecha_inicio, fecha_fin)
 
@@ -261,6 +280,7 @@ def mostrar_registros(registros, inicio=1):
     """Muestra una lista de registros de forma legible."""
     if not registros:
         print("No se han encontrado registros.")
+        logger.info(f'No se han encontrado registros para la zona, {registros}')
         return
 
 
@@ -279,6 +299,7 @@ def seleccionar_registro(datos):
     """Permite seleccionar un registro mediante su número."""
     if not datos:
         print("No hay registros disponibles.")
+        logger.info(f'No hay registros disponibles, {datos}')
         return None
 
     mostrar_registros(datos)
@@ -325,14 +346,16 @@ def modificar_registro(datos):
 
     try:
         if almacenamiento.modificar_registro(datos, indice, campo, nuevo_valor):
+            logger.info(f"Ha realizado una modificacion del registro, {datos}, {nuevo_valor}")
             print("Registro modificado correctamente.")
             logger.info("Modificado el campo %s del registro %d.", campo, indice + 1)
         else:
             print("No se pudieron guardar los cambios.")
-            logger.error("No se pudo modificar el registro %d.", indice + 1)
+            logger.info(f"No ha realizado una modificacion del registro, {datos}, {nuevo_valor}")
     except almacenamiento.RegistroDuplicadoError as error:
         logger.warning("Operación rechazada por duplicado: %s", error)
         print(error)
+        logger.warning(f"No ha podido modificar por un error, {datos}, {nuevo_valor}")
 
 
 def borrar_registro(datos):
@@ -352,14 +375,17 @@ def borrar_registro(datos):
 
     if confirmacion != "s":
         print("Operación cancelada.")
+        logger.info(f"No ha eliminado el registro, {datos}")
         return
 
     if almacenamiento.borrar_registro(datos, indice):
+        logger.info(f"Ha eliminado un registro, {datos}")
         print("Registro eliminado correctamente.")
         logger.info("Eliminado el registro %d.", indice + 1)
     else:
         print("No se pudo guardar el borrado.")
-        logger.error("No se pudo borrar el registro %d.", indice + 1)
+        logger.warning(f"No se pudo borrar el registro por un error, {datos}")
+
 
 
 def mostrar_menu():
@@ -376,44 +402,54 @@ def mostrar_menu():
 
 
 def main():
-    """Función principal: controla el menú de la aplicación."""
+    logger.info("Aplicación iniciada")
+
     try:
         datos = almacenamiento.cargar_datos()
-    except (OSError, ValueError) as error:
-        print(f"No se pudieron cargar los datos: {error}")
-        return
 
-    acciones = {
-        "1": registrar_dato,
-        "2": consultar_por_zona,
-        "3": consultar_historico,
-        "4": lambda datos: consultar_openmeteo(),
-        "5": modificar_registro,
-        "6": borrar_registro,
-
-    }
-    try:
         while True:
             mostrar_menu()
             opcion = input("Selecciona una opción (1-7): ").strip()
 
-            if opcion in acciones:
-                logger.info("Opción de menú seleccionada: %s.", opcion)
-                try:
-                    acciones[opcion](datos)
-                except CatalogoNoDisponible as error:
-                    logger.warning("%s", error)
-                    print(error)
+            if opcion == "1":
+                registrar_dato(datos)
+
+            elif opcion == "2":
+                consultar_por_zona(datos)
+
+            elif opcion == "3":
+                consultar_historico(datos)
+
+            elif opcion == "4":
+                consultar_openmeteo()
+
+            elif opcion == "5":
+                modificar_registro(datos)
+
+            elif opcion == "6":
+                borrar_registro(datos)
+
             elif opcion == "7":
+                logger.info("Finalización de la aplicación")
                 print("Aplicación finalizada. ¡Hasta pronto!")
                 logger.info("Aplicación cerrada normalmente.")
                 break
+
             else:
-                print("Opción no válida. Selecciona una opción del 1 al 7.")
-                logger.warning("Opción de menú no válida.")
-    except (EOFError, KeyboardInterrupt):
-        print("\nAplicación interrumpida. ¡Hasta pronto!")
-        logger.info("Aplicación interrumpida.")
+                print("Opción no válida.")
+
+    except KeyboardInterrupt:
+        logger.warning("Aplicación interrumpida por el usuario mediante Ctrl+C")
+        print("\n\nAplicación interrumpida por el usuario.")
+
+    except (OSError, ValueError) as error:
+        logger.error(f"Error: {error}")
+        print(f"Error: {error}")
+
+    finally:
+        logger.info("Aplicación cerrada correctamente")
+      
+   
 
 if __name__ == "__main__":
     configurar_logs()

@@ -4,6 +4,10 @@ import math
 import re
 from datetime import date
 from pathlib import Path
+import logging
+
+logger = logging.getLogger(__name__)
+
 
 # Rangos válidos (mínimo, máximo), ambos incluidos. Se definen en un solo
 # sitio para que código, mensajes y tests no se contradigan.
@@ -27,15 +31,12 @@ def cargar_zonas():
     if not isinstance(zonas, list) or not zonas or not all(
         isinstance(nombre, str) and nombre.strip() for nombre in zonas
     ):
+        logger.info(f"Ha seleccionado una zona que no esta dentro de la lista de zonas, {ARCHIVO_ZONAS}")
         raise ValueError(f"{ARCHIVO_ZONAS} debe contener una lista de zonas válidas.")
 
     return zonas
 
-
-try:
-    ZONAS = cargar_zonas()
-except (OSError, ValueError):
-    ZONAS = []
+ZONAS = cargar_zonas()
 
 
 def validar_zona(zona):
