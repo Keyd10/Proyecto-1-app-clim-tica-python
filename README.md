@@ -48,55 +48,44 @@ Al guardar y consultar mediciones locales, aparecen avisos de calor por encima d
 - Acceso de lectura al catálogo incluido en `data/zonas_madrid.json` y de escritura en `data/` para el histórico y el registro de actividad `app.log`.
 - Conexión a Internet para descargar las dependencias y consultar Open-Meteo. Una vez instalado, el menú local funciona sin conexión.
 
-## Instalación y puesta en marcha
+## Instalación desde cero en Windows
 
-### 1. Clonar el proyecto
+### 1. Instalar Git y Python 3.12
 
-Abre PowerShell y ejecuta:
+En un equipo con Windows y WinGet, abre PowerShell y ejecuta estos comandos si te faltan Git o Python:
+
+```powershell
+winget install --id Git.Git --exact --source winget
+winget install --id Python.Python.3.12 --exact --source winget
+```
+
+Cierra y vuelve a abrir PowerShell. Comprueba que las dos herramientas están disponibles:
+
+```powershell
+git --version
+py -3.12 --version
+```
+
+### 2. Descargar, instalar y ejecutar la aplicación
+
+Desde la carpeta en la que quieras guardar el proyecto, ejecuta:
 
 ```powershell
 git clone https://github.com/Keyd10/Proyecto-1-app-clim-tica-python.git
 cd Proyecto-1-app-clim-tica-python
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe main.py
 ```
 
-### 2. Crear y activar el entorno virtual
+La instalación se completa cuando aparece el menú de siete opciones. Introduce `7` para salir.
 
-Desde la carpeta del proyecto, crea el entorno virtual. Este paso se hace una sola vez:
+## Ejecutar la aplicación en otra sesión
 
-```powershell
-python -m venv .venv
-```
-
-Activa el entorno en cada nueva sesión de PowerShell:
+Abre PowerShell en la carpeta que contiene `main.py` y ejecuta:
 
 ```powershell
-.\.venv\Scripts\Activate.ps1
-```
-
-Para comprobar que está activo, ejecuta:
-
-```powershell
-python -c "import sys; print(sys.executable)"
-```
-
-La ruta debe terminar en `.venv\Scripts\python.exe`.
-
-### 3. Instalar las dependencias
-
-Con el entorno virtual activo y desde la carpeta del proyecto, ejecuta:
-
-```powershell
-python -m pip install -r requirements.txt
-```
-
-Este comando instala las dependencias de la aplicación y las de las pruebas.
-
-## Ejecutar la aplicación
-
-Desde la carpeta del proyecto, con el entorno virtual activo, ejecuta:
-
-```powershell
-python main.py
+.\.venv\Scripts\python.exe main.py
 ```
 
 ### Ejemplo de registro y consulta
@@ -113,12 +102,12 @@ python main.py
    | Lluvia | `2.5` mm |
 
 2. Cuando aparezca «Registro guardado correctamente», responde `n` para volver al menú, elige `2` y escribe `Madrid`. Entre los resultados debe aparecer la medición de esa fecha con los valores introducidos.
-3. Elige `7` para salir. Puedes volver a ejecutar `python main.py` y elegir `3` para consultar el histórico guardado.
+3. Elige `7` para salir. Puedes volver a ejecutar `.\.venv\Scripts\python.exe main.py` y elegir `3` para consultar el histórico guardado.
 
 ## Ejecutar las pruebas
 
-Desde la carpeta que contiene `main.py`, con el entorno virtual activo, ejecuta:
+Desde la carpeta que contiene `main.py`, ejecuta:
 
 ```powershell
-python -m pytest -q
+.\.venv\Scripts\python.exe -m pytest -q
 ```
