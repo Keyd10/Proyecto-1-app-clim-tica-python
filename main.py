@@ -1,5 +1,7 @@
 """Interfaz de consola para la aplicación meteorológica."""
+import logging
 import time
+from pathlib import Path
 
 import almacenamiento
 import validaciones
@@ -21,6 +23,20 @@ from openmeteo import (
     obtener_datos_openmeteo,
     mostrar_datos_openmeteo
 )
+
+logger = logging.getLogger(__name__)
+ARCHIVO_LOG = Path(__file__).resolve().parent / "data" / "app.log"
+
+
+def configurar_logs():
+    formato = "%(asctime)s - %(levelname)s - %(message)s"
+    try:
+        ARCHIVO_LOG.parent.mkdir(parents=True, exist_ok=True)
+        logging.basicConfig(filename=ARCHIVO_LOG, encoding="utf-8", level=logging.INFO, format=formato)
+    except OSError as error:
+        logging.basicConfig(level=logging.INFO, format=formato)
+        logger.warning("No se pudo abrir el archivo de logs: %s", error)
+
 
 # Segundos que dura la carga simulada del histórico (0 para desactivarla)
 SEGUNDOS_CARGA = 1
@@ -93,11 +109,17 @@ def pedir_numero(mensaje, funcion_validadora, campo):
         logger.warning(f'Ha ingresado dato erroneo, {entrada}, {minimo}, {maximo}')
 
 
-def mostrar_zonas():
+def mostrar_zonas(zonas=None):
     """Muestra las zonas geográficas disponibles."""
+    if zonas is None:
+        zonas = validaciones.cargar_zonas()
     print("\n--- ZONAS DE MADRID ---")
-    for numero, zona in enumerate(validaciones.ZONAS, start=1):
+    for numero, zona in enumerate(zonas, start=1):
         print(f"{numero}. {zona}")
+
+
+class CatalogoNoDisponible(Exception):
+    pass
 
 
 def pedir_zona(prefijo=""):
@@ -164,6 +186,7 @@ def registrar_dato(datos):
                     print("No se pudo guardar el registro.")
                     logger.info(f'No ha realizado un alta, {datos}')
             except almacenamiento.RegistroDuplicadoError as error:
+                logger.warning("Operación rechazada por duplicado: %s", error)
                 print(error)
                 logger.warning(f'Ha ingresado un dato erroneo, {datos}')
 
@@ -235,12 +258,23 @@ def consultar_openmeteo():
         fecha_fin
     )
 
-    if not datos or "daily" not in datos:
+    if datos is None:
+        logger.warning("La consulta a Open-Meteo no se completó para %s.", ciudad)
+        return
+
+    if "daily" not in datos:
         print("No se encontraron datos meteorológicos para esa consulta.")
         logger.info(f'No hay datos registrados para esa zona, {datos}')
         return
     logger.info(f"Ha realizado una consulta de datos openmeteo, {datos} , {ciudad}")
     mostrar_datos_openmeteo(datos, ciudad)
+    logger.info("Consulta a Open-Meteo para %s del %s al %s.", ciudad, fecha_inicio, fecha_fin)
+
+def mostrar_alertas(registro):
+    """Muestra una línea por cada alerta activa."""
+    for aviso in evaluar_alertas(registro):
+        print(f"  [ALERTA] {aviso}")
+
 
 def mostrar_registros(registros, inicio=1):
     """Muestra una lista de registros de forma legible."""
@@ -258,6 +292,7 @@ def mostrar_registros(registros, inicio=1):
         print(f"  Humedad:      {registro.get('humedad', 'No disponible')} %")
         print(f"  Viento:       {registro.get('viento', 'No disponible')} km/h")
         print(f"  Lluvia:       {registro.get('lluvia', 'No disponible')} mm")
+        mostrar_alertas(registro)
 
 
 def seleccionar_registro(datos):
@@ -296,21 +331,29 @@ def modificar_registro(datos):
 
     opcion = input(f"Selecciona un campo (1-{len(CAMPOS_MENU)}): ").strip()
 
-    if not opcion.isdigit() or not 1 <= int(opcion) <= len(CAMPOS_MENU):
+    try:
+        numero = int(opcion)
+    except ValueError:
         print("Opción no válida.")
         return
 
-    campo = CAMPOS_MENU[int(opcion) - 1]
+    if not opcion.isdecimal() or not 1 <= numero <= len(CAMPOS_MENU):
+        print("Opción no válida.")
+        return
+
+    campo = CAMPOS_MENU[numero - 1]
     nuevo_valor = pedir_campo(campo)
 
     try:
         if almacenamiento.modificar_registro(datos, indice, campo, nuevo_valor):
             logger.info(f"Ha realizado una modificacion del registro, {datos}, {nuevo_valor}")
             print("Registro modificado correctamente.")
+            logger.info("Modificado el campo %s del registro %d.", campo, indice + 1)
         else:
             print("No se pudieron guardar los cambios.")
             logger.info(f"No ha realizado una modificacion del registro, {datos}, {nuevo_valor}")
     except almacenamiento.RegistroDuplicadoError as error:
+        logger.warning("Operación rechazada por duplicado: %s", error)
         print(error)
         logger.warning(f"No ha podido modificar por un error, {datos}, {nuevo_valor}")
 
@@ -338,6 +381,7 @@ def borrar_registro(datos):
     if almacenamiento.borrar_registro(datos, indice):
         logger.info(f"Ha eliminado un registro, {datos}")
         print("Registro eliminado correctamente.")
+        logger.info("Eliminado el registro %d.", indice + 1)
     else:
         print("No se pudo guardar el borrado.")
         logger.warning(f"No se pudo borrar el registro por un error, {datos}")
@@ -388,6 +432,7 @@ def main():
             elif opcion == "7":
                 logger.info("Finalización de la aplicación")
                 print("Aplicación finalizada. ¡Hasta pronto!")
+                logger.info("Aplicación cerrada normalmente.")
                 break
 
             else:
@@ -407,4 +452,5 @@ def main():
    
 
 if __name__ == "__main__":
+    configurar_logs()
     main()
