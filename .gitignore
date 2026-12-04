@@ -4,3 +4,4 @@ __pycache__/
 .DS_Store
 /data/app.log
 /data/datos_meteorologicos.lock
+*.log
