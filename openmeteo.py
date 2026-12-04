@@ -1,21 +1,59 @@
 import requests
 
+TIEMPO_ESPERA = 10  # segundos
+
+
+def _consultar_json(url):
+    try:
+        respuesta = requests.get(url, timeout=TIEMPO_ESPERA)
+        respuesta.raise_for_status()
+    except (requests.RequestException, ImportError) as error:
+        # Algunos entornos de Python carecen del soporte SSL para HTTPS.
+        print(f"No se pudo consultar Open-Meteo: {error}")
+        return None
+
+    try:
+        datos = respuesta.json()
+    except ValueError:
+        datos = None
+    if not isinstance(datos, dict):
+        print("Open-Meteo devolvió una respuesta no válida.")
+        return None
+    return datos
+
+
 def obtener_coordenadas(ciudad):
     url = f"https://geocoding-api.open-meteo.com/v1/search?name={ciudad}"
 
-    respuesta = requests.get(url)
-    datos = respuesta.json()
-
-    if "results" not in datos:
+    datos = _consultar_json(url)
+    if datos is None:
+        return None
+    resultados = datos.get("results")
+    if not resultados:
+        print("\n⚠️  No se encontraron datos para esa zona.\n"
+    "Prueba con el nombre de una ciudad, municipio, provincia o país.\n"
+    "Ejemplos: Getafe, Madrid, Toledo, España.\n")
         return None
 
-    return (
-        datos["results"][0]["latitude"],
-        datos["results"][0]["longitude"]
-    )
+    if not isinstance(resultados, list) or not isinstance(resultados[0], dict):
+        print("Open-Meteo devolvió coordenadas no válidas.")
+        return None
+    lugar = resultados[0]
+    if not all(isinstance(lugar.get(campo), (int, float)) for campo in ("latitude", "longitude")):
+        print("Open-Meteo devolvió coordenadas no válidas.")
+        return None
+    return lugar["latitude"], lugar["longitude"]
 
 def mostrar_datos_openmeteo(datos, ciudad):
-    daily = datos["daily"]
+    daily = datos.get("daily")
+    campos = ("time", "temperature_2m_mean", "relative_humidity_2m_mean",
+              "wind_speed_10m_max", "precipitation_sum")
+    if not isinstance(daily, dict) or not all(isinstance(daily.get(campo), list) for campo in campos):
+        print("Open-Meteo devolvió datos diarios incompletos.")
+        return
+    if not all(len(daily[campo]) == len(daily["time"]) for campo in campos):
+        print("Open-Meteo devolvió datos diarios incompletos.")
+        return
 
     print(f"\n=== HISTÓRICO METEOROLÓGICO DE {ciudad.upper()} ===\n")
 
@@ -29,22 +67,16 @@ def mostrar_datos_openmeteo(datos, ciudad):
 
     print("-" * 62)
 
-    for i in range(len(daily["time"])):
-        print(
-            f"{daily['time'][i]:<12}"
-            f"{daily['temperature_2m_mean'][i]:<12}"
-            f"{daily['relative_humidity_2m_mean'][i]:<14}"
-            f"{daily['wind_speed_10m_max'][i]:<12}"
-            f"{daily['precipitation_sum'][i]:<12}"
-        )
+    for fila in zip(*(daily[campo] for campo in campos)):
+        textos = ["N/D" if valor is None else str(valor) for valor in fila]
+        print(f"{textos[0]:<12}{textos[1]:<12}{textos[2]:<14}{textos[3]:<12}{textos[4]:<12}")
 
 def obtener_datos_openmeteo(ciudad, fecha_inicio, fecha_fin):
 
     coordenadas = obtener_coordenadas(ciudad)
 
     if coordenadas is None:
-        print("Zona no encontrada.")
-        return
+        return None
 
     latitud, longitud = coordenadas
 
@@ -61,7 +93,4 @@ def obtener_datos_openmeteo(ciudad, fecha_inicio, fecha_fin):
         f"&timezone=Europe/Berlin"
     )
 
-    respuesta = requests.get(url)
-    datos = respuesta.json()
-
-    return datos
+    return _consultar_json(url)
