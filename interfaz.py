@@ -1,12 +1,14 @@
 
-
 """Interfaz gráfica de EcoClima.
-La lógica de negocio se delega a los módulos del proyecto.
+La lógica de validación, almacenamiento, alertas y Open-Meteo
+se delega en sus respectivos módulos.
 """
 
 import tkinter as tk
 from tkinter import ttk, messagebox
+from pathlib import Path
 from datetime import date
+import logging
 
 import almacenamiento
 import validaciones
@@ -14,319 +16,332 @@ import alertas
 import openmeteo
 
 
+# ============================================================
+# CONFIGURACIÓN DEL LOG
+# ============================================================
+
+CARPETA_PROYECTO = Path(__file__).resolve().parent
+ARCHIVO_LOG = CARPETA_PROYECTO / "data" / "app.log"
+
+ARCHIVO_LOG.parent.mkdir(parents=True, exist_ok=True)
+
+logging.basicConfig(
+    filename=ARCHIVO_LOG,
+    level=logging.INFO,
+    format="%(asctime)s | %(levelname)s | %(message)s",
+    datefmt="%Y-%m-%d %H:%M:%S",
+    encoding="utf-8",
+    force=True
+)
+
+logger = logging.getLogger("EcoClima")
+
+
+# ============================================================
+# CLASE PRINCIPAL
+# ============================================================
+
 class EcoClimaApp:
 
     def __init__(self, ventana):
+
         self.ventana = ventana
         self.ventana.title("EcoClima - Gestión meteorológica")
-        self.ventana.geometry("1100x720")
+        self.ventana.geometry("1100x700")
         self.ventana.minsize(900, 600)
-        self.ventana.configure(bg="#F1F5F9")
 
-        # Los datos y las zonas proceden de sus respectivos módulos.
-        self.datos = almacenamiento.cargar_datos()
-        self.zonas = validaciones.cargar_zonas()
+        logger.info("Inicio de la aplicación gráfica EcoClima")
 
-        self.color_principal = "#164E63"
-        self.color_secundario = "#0F766E"
-        self.color_fondo = "#F1F5F9"
+        # Cargar histórico
+        try:
+            self.datos = almacenamiento.cargar_datos()
+            logger.info(
+                "Histórico cargado correctamente. Registros: %s",
+                len(self.datos)
+            )
+        except Exception as error:
+            logger.error("Error al cargar el histórico: %s", error)
+            self.datos = []
+            messagebox.showerror(
+                "Error",
+                f"No se ha podido cargar el histórico:\n{error}"
+            )
+
+        # Cargar catálogo de zonas
+        try:
+            self.zonas = validaciones.cargar_zonas()
+            logger.info(
+                "Catálogo de zonas cargado. Zonas: %s",
+                len(self.zonas)
+            )
+        except Exception as error:
+            logger.error("Error al cargar las zonas: %s", error)
+            self.zonas = []
+            messagebox.showerror(
+                "Error",
+                f"No se han podido cargar las zonas:\n{error}"
+            )
 
         self.crear_estilos()
         self.crear_estructura()
         self.mostrar_inicio()
 
-    # --------------------------------------------------
+        self.ventana.protocol(
+            "WM_DELETE_WINDOW",
+            self.cerrar_aplicacion
+        )
+
+    # ========================================================
     # ESTILOS
-    # --------------------------------------------------
+    # ========================================================
 
     def crear_estilos(self):
+
         estilo = ttk.Style()
         estilo.theme_use("clam")
 
         estilo.configure(
+            "Titulo.TLabel",
+            font=("Arial", 20, "bold"),
+            foreground="#1B5E20"
+        )
+
+        estilo.configure(
+            "Subtitulo.TLabel",
+            font=("Arial", 12, "bold")
+        )
+
+        estilo.configure(
+            "Boton.TButton",
+            font=("Arial", 10),
+            padding=8
+        )
+
+        estilo.configure(
             "Treeview",
-            background="white",
-            foreground="#1E293B",
-            rowheight=30,
-            fieldbackground="white",
-            font=("Arial", 10)
+            font=("Arial", 9),
+            rowheight=27
         )
 
         estilo.configure(
             "Treeview.Heading",
-            background=self.color_principal,
-            foreground="white",
-            font=("Arial", 10, "bold")
+            font=("Arial", 9, "bold")
         )
 
-        estilo.map(
-            "Treeview",
-            background=[("selected", "#99F6E4")],
-            foreground=[("selected", "#134E4A")]
-        )
-
-        estilo.configure("TCombobox", padding=6)
-
-    # --------------------------------------------------
+    # ========================================================
     # ESTRUCTURA GENERAL
-    # --------------------------------------------------
+    # ========================================================
 
     def crear_estructura(self):
-        contenedor = tk.Frame(
-            self.ventana,
-            bg=self.color_fondo
-        )
-        contenedor.pack(fill="both", expand=True)
 
+        self.contenedor = ttk.Frame(self.ventana)
+        self.contenedor.pack(fill="both", expand=True)
+
+        # Menú lateral
         self.menu = tk.Frame(
-            contenedor,
-            bg=self.color_principal,
-            width=230
+            self.contenedor,
+            bg="#1B5E20",
+            width=210
         )
         self.menu.pack(side="left", fill="y")
         self.menu.pack_propagate(False)
 
-        tk.Label(
+        titulo = tk.Label(
             self.menu,
             text="ECOCLIMA",
-            bg=self.color_principal,
-            fg="white",
-            font=("Arial", 21, "bold")
-        ).pack(pady=(30, 5))
-
-        tk.Label(
-            self.menu,
-            text="Gestión meteorológica",
-            bg=self.color_principal,
-            fg="#CBD5E1",
-            font=("Arial", 9)
-        ).pack(pady=(0, 30))
+            font=("Arial", 20, "bold"),
+            bg="#1B5E20",
+            fg="white"
+        )
+        titulo.pack(pady=25)
 
         opciones = [
             ("Inicio", self.mostrar_inicio),
             ("Registrar medición", self.mostrar_registro),
             ("Histórico", self.mostrar_historico),
             ("Consultar por zona", self.mostrar_zona),
-            ("Open-Meteo", self.mostrar_openmeteo),
+            ("Open-Meteo", self.mostrar_openmeteo)
         ]
 
-        for texto, accion in opciones:
-            tk.Button(
+        for texto, comando in opciones:
+            boton = tk.Button(
                 self.menu,
                 text=texto,
-                command=accion,
-                bg=self.color_principal,
+                command=comando,
+                bg="#2E7D32",
                 fg="white",
-                activebackground=self.color_secundario,
+                activebackground="#388E3C",
                 activeforeground="white",
                 relief="flat",
+                font=("Arial", 10),
                 anchor="w",
-                padx=25,
-                pady=14,
-                font=("Arial", 11),
-                cursor="hand2"
-            ).pack(fill="x")
+                padx=15,
+                pady=12
+            )
+            boton.pack(fill="x", padx=10, pady=4)
 
-        tk.Label(
-            self.menu,
-            text="EcoClima | Proyecto Python",
-            bg=self.color_principal,
-            fg="#CBD5E1",
-            font=("Arial", 8)
-        ).pack(side="bottom", pady=20)
-
-        self.contenido = tk.Frame(
-            contenedor,
-            bg=self.color_fondo
+        # Área de contenido
+        self.contenido = ttk.Frame(
+            self.contenedor,
+            padding=20
         )
         self.contenido.pack(
             side="right",
             fill="both",
-            expand=True,
-            padx=25,
-            pady=25
+            expand=True
         )
 
     def limpiar_contenido(self):
+
         for widget in self.contenido.winfo_children():
             widget.destroy()
 
-    def crear_titulo(self, titulo, descripcion=""):
-        tk.Label(
+    def crear_titulo(self, texto):
+
+        ttk.Label(
             self.contenido,
-            text=titulo,
-            bg=self.color_fondo,
-            fg=self.color_principal,
-            font=("Arial", 22, "bold")
-        ).pack(anchor="w", pady=(0, 5))
-
-        if descripcion:
-            tk.Label(
-                self.contenido,
-                text=descripcion,
-                bg=self.color_fondo,
-                fg="#64748B",
-                font=("Arial", 10)
-            ).pack(anchor="w", pady=(0, 20))
-
-    def crear_boton(self, padre, texto, accion):
-        return tk.Button(
-            padre,
             text=texto,
-            command=accion,
-            bg=self.color_secundario,
-            fg="white",
-            activebackground="#115E59",
-            activeforeground="white",
-            relief="flat",
-            padx=16,
-            pady=9,
-            font=("Arial", 10, "bold"),
-            cursor="hand2"
-        )
+            style="Titulo.TLabel"
+        ).pack(anchor="w", pady=(0, 20))
 
-    def actualizar_datos(self):
-        """Recarga los datos desde el módulo de almacenamiento."""
-        self.datos = almacenamiento.cargar_datos()
-
-    # --------------------------------------------------
+    # ========================================================
     # INICIO
-    # --------------------------------------------------
+    # ========================================================
 
     def mostrar_inicio(self):
-        self.actualizar_datos()
-        self.limpiar_contenido()
 
-        self.crear_titulo(
-            "Panel principal",
-            "Bienvenido a la aplicación de gestión meteorológica EcoClima."
-        )
+        logger.info("Proceso iniciado: mostrar pantalla de inicio")
+
+        try:
+            self.datos = almacenamiento.cargar_datos()
+        except Exception as error:
+            logger.error("Error al actualizar el inicio: %s", error)
+            messagebox.showerror(
+                "Error",
+                f"No se han podido cargar los datos:\n{error}"
+            )
+            return
+
+        self.limpiar_contenido()
+        self.crear_titulo("Panel principal")
 
         total = len(self.datos)
 
         zonas_registradas = len({
-            registro["zona"] for registro in self.datos
+            registro.get("zona")
+            for registro in self.datos
+            if registro.get("zona")
         })
 
-        total_alertas = sum(
-            len(alertas.evaluar_alertas(registro))
+        temperaturas = [
+            registro.get("temperatura")
             for registro in self.datos
-        )
-
-        tarjetas = tk.Frame(
-            self.contenido,
-            bg=self.color_fondo
-        )
-        tarjetas.pack(fill="x", pady=20)
-
-        indicadores = [
-            ("Mediciones registradas", total),
-            ("Zonas con mediciones", zonas_registradas),
-            ("Alertas detectadas", total_alertas),
+            if isinstance(registro.get("temperatura"), (int, float))
         ]
 
-        for titulo, valor in indicadores:
+        temperatura_media = (
+            sum(temperaturas) / len(temperaturas)
+            if temperaturas else 0
+        )
+
+        tarjetas = ttk.Frame(self.contenido)
+        tarjetas.pack(fill="x", pady=15)
+
+        indicadores = [
+            ("Total de mediciones", total),
+            ("Zonas registradas", zonas_registradas),
+            ("Temperatura media", f"{temperatura_media:.1f} °C")
+        ]
+
+        for i, (texto, valor) in enumerate(indicadores):
+
             tarjeta = tk.Frame(
                 tarjetas,
-                bg="white",
-                padx=25,
-                pady=25,
-                highlightbackground="#CBD5E1",
-                highlightthickness=1
+                bg="#E8F5E9",
+                padx=20,
+                pady=25
             )
-            tarjeta.pack(
-                side="left",
-                fill="both",
-                expand=True,
-                padx=8
+            tarjeta.grid(
+                row=0,
+                column=i,
+                padx=10,
+                sticky="nsew"
             )
+
+            tarjetas.columnconfigure(i, weight=1)
 
             tk.Label(
                 tarjeta,
-                text=str(valor),
-                bg="white",
-                fg=self.color_secundario,
-                font=("Arial", 26, "bold")
+                text=texto,
+                bg="#E8F5E9",
+                fg="#1B5E20",
+                font=("Arial", 10, "bold")
             ).pack()
 
             tk.Label(
                 tarjeta,
-                text=titulo,
-                bg="white",
-                fg="#475569",
-                font=("Arial", 10)
-            ).pack(pady=(8, 0))
+                text=str(valor),
+                bg="#E8F5E9",
+                fg="#1B5E20",
+                font=("Arial", 20, "bold")
+            ).pack(pady=10)
 
-        tk.Label(
+        ttk.Label(
             self.contenido,
-            text="Accesos rápidos",
-            bg=self.color_fondo,
-            fg=self.color_principal,
-            font=("Arial", 15, "bold")
-        ).pack(anchor="w", pady=(30, 15))
+            text="Bienvenido a EcoClima",
+            style="Subtitulo.TLabel"
+        ).pack(anchor="w", pady=(35, 10))
 
-        self.crear_boton(
+        ttk.Label(
             self.contenido,
-            "Registrar nueva medición",
-            self.mostrar_registro
-        ).pack(anchor="w", pady=5)
+            text=(
+                "Sistema de gestión y consulta de datos meteorológicos.\n\n"
+                "Desde el menú lateral puedes registrar mediciones, "
+                "consultar el histórico, filtrar por zonas y obtener "
+                "datos meteorológicos de Open-Meteo."
+            ),
+            wraplength=700,
+            justify="left"
+        ).pack(anchor="w")
 
-        self.crear_boton(
-            self.contenido,
-            "Consultar histórico",
-            self.mostrar_historico
-        ).pack(anchor="w", pady=5)
+        logger.info("Pantalla de inicio mostrada correctamente")
 
-        self.crear_boton(
-            self.contenido,
-            "Consultar Open-Meteo",
-            self.mostrar_openmeteo
-        ).pack(anchor="w", pady=5)
-
-    # --------------------------------------------------
-    # REGISTRO
-    # --------------------------------------------------
+    # ========================================================
+    # REGISTRO DE MEDICIONES
+    # ========================================================
 
     def mostrar_registro(self):
+
+        logger.info("Proceso iniciado: mostrar formulario de registro")
+
         self.limpiar_contenido()
+        self.crear_titulo("Registrar medición")
 
-        self.crear_titulo(
-            "Registrar medición",
-            "Introduce los datos meteorológicos de una zona."
-        )
-
-        formulario = tk.Frame(
-            self.contenido,
-            bg="white",
-            padx=30,
-            pady=25
-        )
+        formulario = ttk.Frame(self.contenido)
         formulario.pack(anchor="nw", fill="x")
 
-        campos = {}
+        self.campos_registro = {}
 
-        etiquetas = [
-            ("Fecha (YYYY-MM-DD)", "fecha"),
+        campos = [
+            ("Fecha (AAAA-MM-DD)", "fecha"),
             ("Zona", "zona"),
             ("Temperatura (°C)", "temperatura"),
             ("Humedad (%)", "humedad"),
             ("Viento (km/h)", "viento"),
-            ("Lluvia (mm)", "lluvia"),
+            ("Lluvia (mm)", "lluvia")
         ]
 
-        for fila, (etiqueta, campo) in enumerate(etiquetas):
-            tk.Label(
+        for fila, (etiqueta, campo) in enumerate(campos):
+
+            ttk.Label(
                 formulario,
-                text=etiqueta,
-                bg="white",
-                fg="#334155",
-                font=("Arial", 10, "bold")
+                text=etiqueta
             ).grid(
                 row=fila,
                 column=0,
                 sticky="w",
                 padx=10,
-                pady=10
+                pady=8
             )
 
             if campo == "zona":
@@ -336,168 +351,190 @@ class EcoClimaApp:
                     state="readonly",
                     width=35
                 )
-                if self.zonas:
-                    entrada.set(self.zonas[0])
             else:
-                entrada = ttk.Entry(formulario, width=38)
-
-                if campo == "fecha":
-                    entrada.insert(0, date.today().isoformat())
-
-            entrada.grid(row=fila, column=1, padx=10, pady=10)
-            campos[campo] = entrada
-
-        def guardar():
-            try:
-                fecha = campos["fecha"].get().strip()
-                zona = campos["zona"].get().strip()
-
-                # Validaciones delegadas a validaciones.py
-                if not validaciones.validar_fecha(fecha):
-                    raise ValueError("La fecha introducida no es válida.")
-
-                if not validaciones.validar_zona(zona):
-                    raise ValueError("Selecciona una zona válida.")
-
-                registro = {
-                    "fecha": fecha,
-                    "zona": zona
-                }
-
-                funciones_validacion = {
-                    "temperatura": validaciones.validar_temperatura,
-                    "humedad": validaciones.validar_humedad,
-                    "viento": validaciones.validar_viento,
-                    "lluvia": validaciones.validar_lluvia,
-                }
-
-                for campo, funcion in funciones_validacion.items():
-                    try:
-                        valor = float(campos[campo].get().strip())
-                    except ValueError:
-                        raise ValueError(
-                            f"Introduce un número válido para {campo}."
-                        )
-
-                    if not funcion(valor):
-                        raise ValueError(
-                            f"El valor de {campo} está fuera del rango permitido."
-                        )
-
-                    registro[campo] = valor
-
-                # Almacenamiento delegado a almacenamiento.py
-                resultado = almacenamiento.agregar_registro(
-                    self.datos,
-                    registro
+                entrada = ttk.Entry(
+                    formulario,
+                    width=38
                 )
 
-                if resultado:
-                    messagebox.showinfo(
-                        "Registro guardado",
-                        "La medición se ha guardado correctamente."
-                    )
+            entrada.grid(
+                row=fila,
+                column=1,
+                padx=10,
+                pady=8
+            )
 
-                    # Evaluación delegada a alertas.py
-                    avisos = alertas.evaluar_alertas(registro)
+            self.campos_registro[campo] = entrada
 
-                    if avisos:
-                        messagebox.showwarning(
-                            "Alertas meteorológicas",
-                            "\n".join(avisos)
-                        )
+        self.campos_registro["fecha"].insert(0, date.today().isoformat())
 
-                    self.mostrar_inicio()
-
-                else:
-                    messagebox.showerror(
-                        "Error",
-                        "No se pudo guardar el registro."
-                    )
-
-            except almacenamiento.RegistroDuplicadoError as error:
-                messagebox.showwarning("Registro duplicado", str(error))
-
-            except (ValueError, KeyError, TypeError) as error:
-                messagebox.showerror("Datos incorrectos", str(error))
-
-        self.crear_boton(
+        ttk.Button(
             formulario,
-            "Guardar medición",
-            guardar
+            text="Guardar medición",
+            style="Boton.TButton",
+            command=self.guardar_registro
         ).grid(
-            row=len(etiquetas),
+            row=len(campos),
             column=1,
             sticky="e",
             padx=10,
             pady=20
         )
 
-    # --------------------------------------------------
-    # TABLA DE REGISTROS
-    # --------------------------------------------------
+    def guardar_registro(self):
 
-    def crear_tabla(self, padre):
-        columnas = (
-            "fecha",
-            "zona",
-            "temperatura",
-            "humedad",
-            "viento",
-            "lluvia"
-        )
+        logger.info("Proceso iniciado: registro de medición")
+
+        try:
+            fecha = self.campos_registro["fecha"].get().strip()
+            zona = self.campos_registro["zona"].get().strip()
+
+            temperatura = float(
+                self.campos_registro["temperatura"].get()
+            )
+            humedad = float(
+                self.campos_registro["humedad"].get()
+            )
+            viento = float(
+                self.campos_registro["viento"].get()
+            )
+            lluvia = float(
+                self.campos_registro["lluvia"].get()
+            )
+
+            # Validaciones delegadas en validaciones.py
+            if not validaciones.validar_fecha(fecha):
+                raise ValueError("La fecha no es válida.")
+
+            if not validaciones.validar_zona(zona):
+                raise ValueError("La zona no es válida.")
+
+            if not validaciones.validar_temperatura(temperatura):
+                raise ValueError("La temperatura no es válida.")
+
+            if not validaciones.validar_humedad(humedad):
+                raise ValueError("La humedad debe estar entre 0 y 100.")
+
+            if not validaciones.validar_viento(viento):
+                raise ValueError("La velocidad del viento no es válida.")
+
+            if not validaciones.validar_lluvia(lluvia):
+                raise ValueError("La precipitación no es válida.")
+
+            registro = {
+                "fecha": fecha,
+                "zona": zona,
+                "temperatura": temperatura,
+                "humedad": humedad,
+                "viento": viento,
+                "lluvia": lluvia
+            }
+
+            almacenamiento.agregar_registro(
+                self.datos,
+                registro
+            )
+
+            self.datos = almacenamiento.cargar_datos()
+
+            logger.info(
+                "Medición registrada correctamente: fecha=%s, zona=%s",
+                fecha,
+                zona
+            )
+
+            # Evaluación de alertas delegada en alertas.py
+            alertas_activas = alertas.evaluar_alertas(registro)
+
+            if alertas_activas:
+
+                logger.warning(
+                    "Alertas detectadas para la zona %s: %s",
+                    zona,
+                    ", ".join(alertas_activas)
+                )
+
+                mensaje_alertas = "\n".join(alertas_activas)
+
+                messagebox.showwarning(
+                    "Alertas meteorológicas",
+                    f"Se han detectado las siguientes alertas:\n\n"
+                    f"{mensaje_alertas}"
+                )
+            else:
+                logger.info("Registro realizado sin alertas")
+
+            messagebox.showinfo(
+                "Registro correcto",
+                "La medición se ha guardado correctamente."
+            )
+
+            self.mostrar_inicio()
+
+        except ValueError as error:
+            logger.warning(
+                "Registro rechazado por validación o datos incorrectos: %s",
+                error
+            )
+            messagebox.showerror(
+                "Datos incorrectos",
+                str(error)
+            )
+
+        except Exception as error:
+            logger.error("Error al registrar la medición: %s", error)
+            messagebox.showerror(
+                "Error",
+                f"No se ha podido guardar la medición:\n{error}"
+            )
+
+    # ========================================================
+    # TABLAS
+    # ========================================================
+
+    def crear_tabla(self, parent, columnas):
 
         tabla = ttk.Treeview(
-            padre,
+            parent,
             columns=columnas,
             show="headings",
-            height=14
+            height=15
         )
 
-        encabezados = {
-            "fecha": "Fecha",
-            "zona": "Zona",
-            "temperatura": "Temperatura",
-            "humedad": "Humedad",
-            "viento": "Viento",
-            "lluvia": "Lluvia"
-        }
+        for columna in columnas:
+            tabla.heading(
+                columna,
+                text=columna.capitalize()
+            )
 
-        anchos = {
-            "fecha": 100,
-            "zona": 180,
-            "temperatura": 110,
-            "humedad": 100,
-            "viento": 100,
-            "lluvia": 100
-        }
-
-        for campo in columnas:
-            tabla.heading(campo, text=encabezados[campo])
             tabla.column(
-                campo,
-                width=anchos[campo],
+                columna,
+                width=115,
                 anchor="center"
             )
 
-        tabla.pack(fill="both", expand=True, pady=15)
+        tabla.pack(
+            fill="both",
+            expand=True,
+            pady=10
+        )
+
         return tabla
 
-    def rellenar_tabla(self, tabla, registros):
+    def cargar_registros_tabla(self, tabla, registros):
+
         for elemento in tabla.get_children():
             tabla.delete(elemento)
 
         for indice, registro in enumerate(registros):
-            valores = tuple(
-                registro.get(campo, "")
-                for campo in (
-                    "fecha",
-                    "zona",
-                    "temperatura",
-                    "humedad",
-                    "viento",
-                    "lluvia"
-                )
+
+            valores = (
+                registro.get("fecha", ""),
+                registro.get("zona", ""),
+                registro.get("temperatura", ""),
+                registro.get("humedad", ""),
+                registro.get("viento", ""),
+                registro.get("lluvia", "")
             )
 
             tabla.insert(
@@ -507,89 +544,28 @@ class EcoClimaApp:
                 values=valores
             )
 
-    # --------------------------------------------------
+    # ========================================================
     # HISTÓRICO
-    # --------------------------------------------------
+    # ========================================================
 
     def mostrar_historico(self):
-        self.actualizar_datos()
-        self.limpiar_contenido()
 
-        self.crear_titulo(
-            "Histórico meteorológico",
-            "Consulta todas las mediciones almacenadas."
-        )
+        logger.info("Proceso iniciado: consulta del histórico")
 
-        tabla = self.crear_tabla(self.contenido)
-        self.rellenar_tabla(tabla, self.datos)
-
-        botones = tk.Frame(
-            self.contenido,
-            bg=self.color_fondo
-        )
-        botones.pack(anchor="w", pady=10)
-
-        self.crear_boton(
-            botones,
-            "Modificar registro",
-            lambda: self.seleccionar_registro(tabla, "modificar")
-        ).pack(side="left", padx=5)
-
-        self.crear_boton(
-            botones,
-            "Eliminar registro",
-            lambda: self.seleccionar_registro(tabla, "borrar")
-        ).pack(side="left", padx=5)
-
-        self.crear_boton(
-            botones,
-            "Actualizar",
-            self.mostrar_historico
-        ).pack(side="left", padx=5)
-
-    def seleccionar_registro(self, tabla, accion):
-        seleccion = tabla.selection()
-
-        if not seleccion:
-            messagebox.showwarning(
-                "Selección necesaria",
-                "Selecciona un registro de la tabla."
+        try:
+            self.datos = almacenamiento.cargar_datos()
+        except Exception as error:
+            logger.error("Error al consultar el histórico: %s", error)
+            messagebox.showerror(
+                "Error",
+                f"No se ha podido consultar el histórico:\n{error}"
             )
             return
 
-        indice = int(seleccion[0])
+        self.limpiar_contenido()
+        self.crear_titulo("Histórico de mediciones")
 
-        if accion == "modificar":
-            self.mostrar_modificacion(indice)
-
-        elif accion == "borrar":
-            self.eliminar_registro(indice)
-
-    # --------------------------------------------------
-    # MODIFICAR REGISTRO
-    # --------------------------------------------------
-
-    def mostrar_modificacion(self, indice):
-        registro = self.datos[indice]
-
-        ventana = tk.Toplevel(self.ventana)
-        ventana.title("Modificar medición")
-        ventana.geometry("430x400")
-        ventana.resizable(False, False)
-        ventana.grab_set()
-
-        tk.Label(
-            ventana,
-            text="Modificar registro",
-            font=("Arial", 16, "bold")
-        ).pack(pady=15)
-
-        tk.Label(
-            ventana,
-            text="Campo que deseas modificar:"
-        ).pack(pady=5)
-
-        campos = (
+        columnas = (
             "fecha",
             "zona",
             "temperatura",
@@ -598,387 +574,712 @@ class EcoClimaApp:
             "lluvia"
         )
 
-        campo_var = tk.StringVar(value="temperatura")
-
-        combo = ttk.Combobox(
-            ventana,
-            textvariable=campo_var,
-            values=campos,
-            state="readonly",
-            width=30
+        self.tabla_historico = self.crear_tabla(
+            self.contenido,
+            columnas
         )
-        combo.pack(pady=10)
 
-        tk.Label(ventana, text="Nuevo valor:").pack(pady=5)
+        self.cargar_registros_tabla(
+            self.tabla_historico,
+            self.datos
+        )
 
-        entrada = ttk.Entry(ventana, width=35)
-        entrada.pack(pady=10)
+        botones = ttk.Frame(self.contenido)
+        botones.pack(anchor="e", pady=10)
 
-        valor_actual = tk.Label(ventana, text="")
-        valor_actual.pack(pady=5)
+        ttk.Button(
+            botones,
+            text="Modificar registro",
+            command=self.mostrar_modificacion
+        ).pack(side="left", padx=5)
 
-        def actualizar_valor(event=None):
-            campo = campo_var.get()
+        ttk.Button(
+            botones,
+            text="Eliminar registro",
+            command=self.eliminar_registro
+        ).pack(side="left", padx=5)
 
-            valor_actual.config(
-                text=f"Valor actual: {registro.get(campo, '')}"
+        ttk.Button(
+            botones,
+            text="Actualizar",
+            command=self.mostrar_historico
+        ).pack(side="left", padx=5)
+
+        logger.info(
+            "Histórico mostrado correctamente. Registros: %s",
+            len(self.datos)
+        )
+
+    # ========================================================
+    # MODIFICACIÓN DE REGISTROS
+    # ========================================================
+
+    def mostrar_modificacion(self):
+
+        seleccion = self.tabla_historico.selection()
+
+        if not seleccion:
+            logger.warning("Intento de modificación sin seleccionar registro")
+            messagebox.showwarning(
+                "Selección necesaria",
+                "Selecciona un registro del histórico."
+            )
+            return
+
+        indice = int(seleccion[0])
+
+        if indice >= len(self.datos):
+            logger.error("Índice de modificación fuera de rango: %s", indice)
+            messagebox.showerror(
+                "Error",
+                "El registro seleccionado ya no está disponible."
+            )
+            return
+
+        registro = self.datos[indice]
+
+        logger.info(
+            "Proceso iniciado: modificación del registro %s",
+            indice
+        )
+
+        ventana = tk.Toplevel(self.ventana)
+        ventana.title("Modificar medición")
+        ventana.geometry("450x430")
+        ventana.transient(self.ventana)
+        ventana.grab_set()
+
+        ttk.Label(
+            ventana,
+            text="Modificar registro",
+            font=("Arial", 15, "bold")
+        ).pack(pady=15)
+
+        formulario = ttk.Frame(ventana, padding=15)
+        formulario.pack(fill="both", expand=True)
+
+        campos = [
+            "fecha",
+            "zona",
+            "temperatura",
+            "humedad",
+            "viento",
+            "lluvia"
+        ]
+
+        entradas = {}
+
+        for fila, campo in enumerate(campos):
+
+            ttk.Label(
+                formulario,
+                text=campo.capitalize()
+            ).grid(
+                row=fila,
+                column=0,
+                sticky="w",
+                padx=5,
+                pady=7
             )
 
-            entrada.delete(0, "end")
-            entrada.insert(0, str(registro.get(campo, "")))
-
-        combo.bind("<<ComboboxSelected>>", actualizar_valor)
-        actualizar_valor()
-
-        def guardar_cambio():
-            campo = campo_var.get()
-            valor = entrada.get().strip()
-
-            try:
-                # Validaciones delegadas a validaciones.py
-                if campo == "fecha":
-                    if not validaciones.validar_fecha(valor):
-                        raise ValueError("La fecha no es válida.")
-
-                elif campo == "zona":
-                    if not validaciones.validar_zona(valor):
-                        raise ValueError("La zona no es válida.")
-
-                else:
-                    validadores = {
-                        "temperatura": validaciones.validar_temperatura,
-                        "humedad": validaciones.validar_humedad,
-                        "viento": validaciones.validar_viento,
-                        "lluvia": validaciones.validar_lluvia
-                    }
-
-                    try:
-                        valor = float(valor)
-                    except ValueError:
-                        raise ValueError("Introduce un valor numérico.")
-
-                    if not validadores[campo](valor):
-                        raise ValueError(
-                            "El valor está fuera del rango permitido."
-                        )
-
-                # Modificación delegada a almacenamiento.py
-                resultado = almacenamiento.modificar_registro(
-                    self.datos,
-                    indice,
-                    campo,
-                    valor
+            if campo == "zona":
+                entrada = ttk.Combobox(
+                    formulario,
+                    values=self.zonas,
+                    state="readonly",
+                    width=25
+                )
+            else:
+                entrada = ttk.Entry(
+                    formulario,
+                    width=28
                 )
 
-                if resultado:
-                    messagebox.showinfo(
-                        "Modificación",
-                        "Registro actualizado correctamente."
+            entrada.grid(
+                row=fila,
+                column=1,
+                padx=5,
+                pady=7
+            )
+
+            entrada.insert(
+                0,
+                str(registro.get(campo, ""))
+            )
+
+            entradas[campo] = entrada
+
+        def guardar_cambios():
+
+            logger.info(
+                "Proceso iniciado: guardar cambios del registro %s",
+                indice
+            )
+
+            try:
+                nuevos_valores = {
+                    "fecha": entradas["fecha"].get().strip(),
+                    "zona": entradas["zona"].get().strip(),
+                    "temperatura": float(
+                        entradas["temperatura"].get()
+                    ),
+                    "humedad": float(
+                        entradas["humedad"].get()
+                    ),
+                    "viento": float(
+                        entradas["viento"].get()
+                    ),
+                    "lluvia": float(
+                        entradas["lluvia"].get()
                     )
-                    ventana.destroy()
-                    self.mostrar_historico()
-                else:
-                    messagebox.showerror(
-                        "Error",
-                        "No se pudo guardar la modificación."
+                }
+
+                # Validar todos los campos antes de modificar
+                if not validaciones.validar_fecha(
+                    nuevos_valores["fecha"]
+                ):
+                    raise ValueError("La fecha no es válida.")
+
+                if not validaciones.validar_zona(
+                    nuevos_valores["zona"]
+                ):
+                    raise ValueError("La zona no es válida.")
+
+                if not validaciones.validar_temperatura(
+                    nuevos_valores["temperatura"]
+                ):
+                    raise ValueError("La temperatura no es válida.")
+
+                if not validaciones.validar_humedad(
+                    nuevos_valores["humedad"]
+                ):
+                    raise ValueError("La humedad no es válida.")
+
+                if not validaciones.validar_viento(
+                    nuevos_valores["viento"]
+                ):
+                    raise ValueError("El viento no es válido.")
+
+                if not validaciones.validar_lluvia(
+                    nuevos_valores["lluvia"]
+                ):
+                    raise ValueError("La lluvia no es válida.")
+
+                # Actualizar cada campo mediante almacenamiento.py
+                for campo, valor in nuevos_valores.items():
+
+                    almacenamiento.modificar_registro(
+                        self.datos,
+                        indice,
+                        campo,
+                        valor
                     )
 
-            except almacenamiento.RegistroDuplicadoError as error:
-                messagebox.showwarning("Registro duplicado", str(error))
+                    # Recargar para mantener los datos sincronizados
+                    self.datos = almacenamiento.cargar_datos()
 
-            except (ValueError, IndexError) as error:
-                messagebox.showerror("Error", str(error))
+                logger.info(
+                    "Registro %s modificado correctamente",
+                    indice
+                )
 
-        self.crear_boton(
+                messagebox.showinfo(
+                    "Modificación correcta",
+                    "El registro se ha actualizado correctamente."
+                )
+
+                ventana.destroy()
+                self.mostrar_historico()
+
+            except ValueError as error:
+                logger.warning(
+                    "Modificación rechazada por datos incorrectos: %s",
+                    error
+                )
+                messagebox.showerror(
+                    "Datos incorrectos",
+                    str(error)
+                )
+
+            except Exception as error:
+                logger.error(
+                    "Error al modificar el registro %s: %s",
+                    indice,
+                    error
+                )
+                messagebox.showerror(
+                    "Error",
+                    f"No se ha podido modificar el registro:\n{error}"
+                )
+
+        ttk.Button(
             ventana,
-            "Guardar cambios",
-            guardar_cambio
-        ).pack(pady=20)
+            text="Guardar cambios",
+            command=guardar_cambios
+        ).pack(pady=15)
 
-    # --------------------------------------------------
-    # ELIMINAR REGISTRO
-    # --------------------------------------------------
+    # ========================================================
+    # ELIMINACIÓN DE REGISTROS
+    # ========================================================
 
-    def eliminar_registro(self, indice):
-        registro = self.datos[indice]
+    def eliminar_registro(self):
+
+        seleccion = self.tabla_historico.selection()
+
+        if not seleccion:
+            logger.warning("Intento de eliminación sin seleccionar registro")
+            messagebox.showwarning(
+                "Selección necesaria",
+                "Selecciona un registro para eliminarlo."
+            )
+            return
+
+        indice = int(seleccion[0])
+
+        if indice >= len(self.datos):
+            logger.error("Índice de eliminación fuera de rango: %s", indice)
+            messagebox.showerror(
+                "Error",
+                "El registro seleccionado ya no está disponible."
+            )
+            return
 
         confirmar = messagebox.askyesno(
             "Confirmar eliminación",
-            "¿Deseas eliminar este registro?\n\n"
-            f"Fecha: {registro['fecha']}\n"
-            f"Zona: {registro['zona']}"
+            "¿Seguro que deseas eliminar este registro?"
         )
 
         if not confirmar:
+            logger.info("Eliminación cancelada por el usuario")
             return
 
+        logger.info(
+            "Proceso iniciado: eliminación del registro %s",
+            indice
+        )
+
         try:
-            # Eliminación delegada a almacenamiento.py
-            resultado = almacenamiento.borrar_registro(
+            almacenamiento.borrar_registro(
                 self.datos,
                 indice
             )
 
-            if resultado:
-                messagebox.showinfo(
-                    "Eliminación",
-                    "El registro se ha eliminado correctamente."
-                )
-                self.mostrar_historico()
-            else:
-                messagebox.showerror(
-                    "Error",
-                    "No se pudo eliminar el registro."
-                )
+            self.datos = almacenamiento.cargar_datos()
 
-        except (ValueError, IndexError, OSError) as error:
-            messagebox.showerror("Error", str(error))
+            logger.info(
+                "Registro %s eliminado correctamente",
+                indice
+            )
 
-    # --------------------------------------------------
+            messagebox.showinfo(
+                "Eliminación correcta",
+                "El registro se ha eliminado correctamente."
+            )
+
+            self.mostrar_historico()
+
+        except Exception as error:
+            logger.error(
+                "Error al eliminar el registro %s: %s",
+                indice,
+                error
+            )
+            messagebox.showerror(
+                "Error",
+                f"No se ha podido eliminar el registro:\n{error}"
+            )
+
+    # ========================================================
     # CONSULTA POR ZONA
-    # --------------------------------------------------
+    # ========================================================
 
     def mostrar_zona(self):
-        self.actualizar_datos()
+
+        logger.info("Proceso iniciado: consulta por zona geográfica")
+
         self.limpiar_contenido()
+        self.crear_titulo("Consultar por zona geográfica")
 
-        self.crear_titulo(
-            "Consulta por zona geográfica",
-            "Selecciona una zona para consultar sus mediciones."
-        )
-
-        controles = tk.Frame(
+        ttk.Label(
             self.contenido,
-            bg=self.color_fondo
-        )
-        controles.pack(anchor="w", pady=10)
+            text="Selecciona una zona:"
+        ).pack(anchor="w", pady=5)
 
-        zona_var = tk.StringVar()
-
-        combo = ttk.Combobox(
-            controles,
-            textvariable=zona_var,
+        self.seleccion_zona = ttk.Combobox(
+            self.contenido,
             values=self.zonas,
             state="readonly",
-            width=35
+            width=40
         )
-        combo.pack(side="left", padx=5)
+        self.seleccion_zona.pack(anchor="w", pady=5)
 
-        if self.zonas:
-            combo.set(self.zonas[0])
+        ttk.Button(
+            self.contenido,
+            text="Consultar",
+            command=self.consultar_zona
+        ).pack(anchor="w", pady=10)
 
-        tabla = self.crear_tabla(self.contenido)
+        self.resultado_zona = ttk.Frame(self.contenido)
+        self.resultado_zona.pack(
+            fill="both",
+            expand=True
+        )
 
-        def consultar():
-            zona = zona_var.get()
+    def consultar_zona(self):
 
-            # Validación delegada a validaciones.py
-            if not validaciones.validar_zona(zona):
-                messagebox.showwarning(
-                    "Zona incorrecta",
-                    "Selecciona una zona válida."
-                )
-                return
+        zona = self.seleccion_zona.get().strip()
 
-            # Filtrado delegado a almacenamiento.py
+        if not zona:
+            logger.warning("Consulta por zona sin seleccionar una zona")
+            messagebox.showwarning(
+                "Zona necesaria",
+                "Selecciona una zona para realizar la consulta."
+            )
+            return
+
+        try:
             registros = almacenamiento.filtrar_por_zona(
                 self.datos,
                 zona
             )
 
-            self.rellenar_tabla(tabla, registros)
+            logger.info(
+                "Consulta por zona: %s. Registros encontrados: %s",
+                zona,
+                len(registros)
+            )
+
+            for widget in self.resultado_zona.winfo_children():
+                widget.destroy()
+
+            ttk.Label(
+                self.resultado_zona,
+                text=f"Resultados para: {zona}",
+                style="Subtitulo.TLabel"
+            ).pack(anchor="w", pady=10)
 
             if not registros:
-                messagebox.showinfo(
-                    "Consulta",
-                    "No existen mediciones para esta zona."
+                ttk.Label(
+                    self.resultado_zona,
+                    text="No existen mediciones para esta zona."
+                ).pack(anchor="w")
+
+                logger.info(
+                    "Consulta sin resultados para la zona %s",
+                    zona
                 )
+                return
 
-        self.crear_boton(
-            controles,
-            "Consultar",
-            consultar
-        ).pack(side="left", padx=5)
+            columnas = (
+                "fecha",
+                "zona",
+                "temperatura",
+                "humedad",
+                "viento",
+                "lluvia"
+            )
 
-    # --------------------------------------------------
-    # OPEN-METEO
-    # --------------------------------------------------
+            tabla = self.crear_tabla(
+                self.resultado_zona,
+                columnas
+            )
+
+            self.cargar_registros_tabla(
+                tabla,
+                registros
+            )
+
+        except Exception as error:
+            logger.error(
+                "Error en la consulta de la zona %s: %s",
+                zona,
+                error
+            )
+            messagebox.showerror(
+                "Error",
+                f"No se ha podido realizar la consulta:\n{error}"
+            )
+
+    # ========================================================
+    # CONSULTA OPEN-METEO
+    # ========================================================
 
     def mostrar_openmeteo(self):
+
+        logger.info("Proceso iniciado: consulta Open-Meteo")
+
         self.limpiar_contenido()
+        self.crear_titulo("Consulta Open-Meteo")
 
-        self.crear_titulo(
-            "Consulta Open-Meteo",
-            "Consulta el histórico meteorológico de una localidad."
+        formulario = ttk.Frame(self.contenido)
+        formulario.pack(anchor="nw")
+
+        ttk.Label(
+            formulario,
+            text="Localidad:"
+        ).grid(
+            row=0,
+            column=0,
+            sticky="w",
+            padx=5,
+            pady=8
         )
 
-        formulario = tk.Frame(
-            self.contenido,
-            bg="white",
-            padx=25,
-            pady=20
+        self.ciudad_openmeteo = ttk.Entry(
+            formulario,
+            width=35
         )
-        formulario.pack(fill="x", anchor="nw")
-
-        tk.Label(
-            formulario,
-            text="Ciudad o municipio:"
-        ).grid(row=0, column=0, sticky="w", pady=8)
-
-        ciudad = ttk.Entry(formulario, width=35)
-        ciudad.grid(row=0, column=1, padx=10, pady=8)
-        ciudad.insert(0, "Madrid")
-
-        tk.Label(
-            formulario,
-            text="Fecha inicio (YYYY-MM-DD):"
-        ).grid(row=1, column=0, sticky="w", pady=8)
-
-        fecha_inicio = ttk.Entry(formulario, width=35)
-        fecha_inicio.grid(row=1, column=1, padx=10, pady=8)
-        fecha_inicio.insert(0, "2025-01-01")
-
-        tk.Label(
-            formulario,
-            text="Fecha fin (YYYY-MM-DD):"
-        ).grid(row=2, column=0, sticky="w", pady=8)
-
-        fecha_fin = ttk.Entry(formulario, width=35)
-        fecha_fin.grid(row=2, column=1, padx=10, pady=8)
-        fecha_fin.insert(0, date.today().isoformat())
-
-        tabla = self.crear_tabla(self.contenido)
-
-        estado = tk.Label(
-            self.contenido,
-            text="",
-            bg=self.color_fondo,
-            fg="#475569"
+        self.ciudad_openmeteo.grid(
+            row=0,
+            column=1,
+            padx=5,
+            pady=8
         )
-        estado.pack(anchor="w")
 
-        def consultar():
-            localidad = ciudad.get().strip()
-            inicio = fecha_inicio.get().strip()
-            fin = fecha_fin.get().strip()
+        ttk.Label(
+            formulario,
+            text="Fecha inicio (AAAA-MM-DD):"
+        ).grid(
+            row=1,
+            column=0,
+            sticky="w",
+            padx=5,
+            pady=8
+        )
 
-            # Validaciones delegadas a validaciones.py
-            if not validaciones.validar_ciudad(localidad):
-                messagebox.showwarning(
-                    "Ciudad incorrecta",
-                    "Introduce un nombre de ciudad válido."
-                )
-                return
+        self.fecha_inicio = ttk.Entry(
+            formulario,
+            width=35
+        )
+        self.fecha_inicio.grid(
+            row=1,
+            column=1,
+            padx=5,
+            pady=8
+        )
 
-            if (
-                not validaciones.validar_fecha(inicio)
-                or not validaciones.validar_fecha(fin)
-            ):
-                messagebox.showwarning(
-                    "Fechas incorrectas",
-                    "Comprueba las fechas y utiliza YYYY-MM-DD."
-                )
-                return
+        ttk.Label(
+            formulario,
+            text="Fecha fin (AAAA-MM-DD):"
+        ).grid(
+            row=2,
+            column=0,
+            sticky="w",
+            padx=5,
+            pady=8
+        )
+
+        self.fecha_fin = ttk.Entry(
+            formulario,
+            width=35
+        )
+        self.fecha_fin.grid(
+            row=2,
+            column=1,
+            padx=5,
+            pady=8
+        )
+
+        self.fecha_inicio.insert(0, date.today().isoformat())
+        self.fecha_fin.insert(0, date.today().isoformat())
+
+        ttk.Button(
+            formulario,
+            text="Consultar Open-Meteo",
+            command=self.consultar_openmeteo
+        ).grid(
+            row=3,
+            column=1,
+            sticky="e",
+            padx=5,
+            pady=15
+        )
+
+        self.resultado_openmeteo = ttk.Frame(
+            self.contenido
+        )
+        self.resultado_openmeteo.pack(
+            fill="both",
+            expand=True
+        )
+
+    def consultar_openmeteo(self):
+
+        ciudad = self.ciudad_openmeteo.get().strip()
+        inicio = self.fecha_inicio.get().strip()
+        fin = self.fecha_fin.get().strip()
+
+        logger.info(
+            "Consulta Open-Meteo solicitada para localidad: %s",
+            ciudad
+        )
+
+        try:
+            if not validaciones.validar_ciudad(ciudad):
+                raise ValueError("Introduce una localidad válida.")
+
+            if not validaciones.validar_fecha(inicio):
+                raise ValueError("La fecha de inicio no es válida.")
+
+            if not validaciones.validar_fecha(fin):
+                raise ValueError("La fecha de fin no es válida.")
 
             if inicio > fin:
+                raise ValueError(
+                    "La fecha de inicio no puede ser posterior a la fecha fin."
+                )
+
+            datos = openmeteo.obtener_datos_openmeteo(
+                ciudad,
+                inicio,
+                fin
+            )
+
+            for widget in self.resultado_openmeteo.winfo_children():
+                widget.destroy()
+
+            if not datos:
+                logger.warning(
+                    "Open-Meteo no devolvió datos para %s",
+                    ciudad
+                )
                 messagebox.showwarning(
-                    "Fechas incorrectas",
-                    "La fecha inicial no puede ser posterior a la final."
+                    "Sin resultados",
+                    "No se han obtenido datos para la consulta."
                 )
                 return
 
-            estado.config(text="Consultando Open-Meteo...")
-            self.ventana.update_idletasks()
+            logger.info(
+                "Consulta Open-Meteo completada para %s",
+                ciudad
+            )
 
-            try:
-                # Consulta delegada a openmeteo.py
-                resultado = openmeteo.obtener_datos_openmeteo(
-                    localidad,
-                    inicio,
-                    fin
+            # La API devuelve las mediciones agrupadas en daily
+            daily = datos.get("daily", datos)
+
+            fechas = daily.get("time", [])
+
+            temperaturas = daily.get(
+                "temperature_2m_mean", []
+            )
+
+            humedades = daily.get(
+                "relative_humidity_2m_mean", []
+            )
+
+            vientos = daily.get(
+                "wind_speed_10m_max", []
+            )
+
+            lluvias = daily.get(
+                "precipitation_sum", []
+            )
+
+            ttk.Label(
+                self.resultado_openmeteo,
+                text=f"Resultados meteorológicos: {ciudad}",
+                style="Subtitulo.TLabel"
+            ).pack(anchor="w", pady=10)
+
+            columnas = (
+                "fecha",
+                "temperatura",
+                "humedad",
+                "viento",
+                "lluvia"
+            )
+
+            tabla = self.crear_tabla(
+                self.resultado_openmeteo,
+                columnas
+            )
+
+            for i, fecha in enumerate(fechas):
+
+                temperatura = (
+                    temperaturas[i]
+                    if i < len(temperaturas) else ""
                 )
 
-                if resultado is None:
-                    estado.config(
-                        text="No se han obtenido datos."
-                    )
-                    return
-
-                daily = resultado.get("daily", {})
-
-                campos_api = (
-                    "time",
-                    "temperature_2m_mean",
-                    "relative_humidity_2m_mean",
-                    "wind_speed_10m_max",
-                    "precipitation_sum"
+                humedad = (
+                    humedades[i]
+                    if i < len(humedades) else ""
                 )
 
-                if not all(
-                    isinstance(daily.get(campo), list)
-                    for campo in campos_api
-                ):
-                    estado.config(
-                        text="La respuesta de Open-Meteo está incompleta."
-                    )
-                    return
+                viento = (
+                    vientos[i]
+                    if i < len(vientos) else ""
+                )
 
-                if not all(
-                    len(daily[campo]) == len(daily["time"])
-                    for campo in campos_api
-                ):
-                    estado.config(
-                        text="Los datos recibidos no tienen el mismo tamaño."
-                    )
-                    return
+                lluvia = (
+                    lluvias[i]
+                    if i < len(lluvias) else ""
+                )
 
-                for elemento in tabla.get_children():
-                    tabla.delete(elemento)
-
-                for fila in zip(
-                    daily["time"],
-                    daily["temperature_2m_mean"],
-                    daily["relative_humidity_2m_mean"],
-                    daily["wind_speed_10m_max"],
-                    daily["precipitation_sum"]
-                ):
-                    fecha, temperatura, humedad, viento, lluvia = fila
-
-                    valores = (
+                tabla.insert(
+                    "",
+                    "end",
+                    values=(
                         fecha,
-                        localidad,
-                        temperatura if temperatura is not None else "N/D",
-                        humedad if humedad is not None else "N/D",
-                        viento if viento is not None else "N/D",
-                        lluvia if lluvia is not None else "N/D"
+                        temperatura,
+                        humedad,
+                        viento,
+                        lluvia
                     )
-
-                    tabla.insert("", "end", values=valores)
-
-                estado.config(
-                    text=f"Consulta finalizada. Registros obtenidos: "
-                    f"{len(daily['time'])}"
                 )
 
-            except Exception as error:
-                estado.config(text="Error durante la consulta.")
-                messagebox.showerror(
-                    "Error Open-Meteo",
-                    str(error)
-                )
+            logger.info(
+                "Resultados Open-Meteo mostrados. Localidad: %s. "
+                "Filas: %s",
+                ciudad,
+                len(fechas)
+            )
 
-        self.crear_boton(
-            formulario,
-            "Consultar datos",
-            consultar
-        ).grid(row=3, column=1, sticky="e", pady=15)
+        except ValueError as error:
+            logger.warning(
+                "Consulta Open-Meteo rechazada: %s",
+                error
+            )
+            messagebox.showerror(
+                "Datos incorrectos",
+                str(error)
+            )
+
+        except Exception as error:
+            logger.error(
+                "Error en consulta Open-Meteo para %s: %s",
+                ciudad,
+                error
+            )
+            messagebox.showerror(
+                "Error",
+                f"No se ha podido consultar Open-Meteo:\n{error}"
+            )
+
+    # ========================================================
+    # CIERRE DE LA APLICACIÓN
+    # ========================================================
+
+    def cerrar_aplicacion(self):
+
+        logger.info("Cierre de la aplicación gráfica EcoClima")
+        self.ventana.destroy()
 
 
-# --------------------------------------------------
+# ============================================================
 # EJECUCIÓN
-# --------------------------------------------------
+# ============================================================
 
 if __name__ == "__main__":
-    ventana = tk.Tk()
-    aplicacion = EcoClimaApp(ventana)
-    ventana.mainloop()
+
+    try:
+        ventana = tk.Tk()
+        aplicacion = EcoClimaApp(ventana)
+        ventana.mainloop()
+
+    except Exception as error:
+        logger.critical(
+            "Error crítico al iniciar o ejecutar EcoClima: %s",
+            error
+        )
+        raise
