@@ -1,4 +1,4 @@
-# Aplicación climática en Python
+# Aplicación climática en Python · Versión 1.0
 
 ## Objetivo
 
@@ -13,16 +13,19 @@ El Ayuntamiento cuenta con estaciones automáticas, pero parte de la red urbana 
 - Mantener un histórico fiable para consultar por zona y comparar anomalías.
 ## Funcionalidades disponibles
 
-Al ejecutar la aplicación, el menú ofrece seis opciones:
-
-| Opción | Qué permite hacer |
+| Opción | Función |
 |---|---|
-| 1. Registrar datos meteorológicos | Introducir la fecha, la zona, la temperatura (°C), la humedad (%), el viento (km/h) y la lluvia (mm). La medición se guarda en el archivo JSON. |
-| 2. Consultar datos por zona | Escribir el nombre de una zona para ver sus mediciones. La búsqueda admite mayúsculas y minúsculas. |
-| 3. Consultar histórico | Ver todas las mediciones guardadas, con su fecha, zona y valores meteorológicos. |
-| 4. Modificar un registro | Seleccionar una medición y elegir el campo que se quiere actualizar. |
-| 5. Borrar un registro | Seleccionar una medición y confirmar su eliminación. |
-| 6. Salir | Cerrar la aplicación. |
+| 1. Registrar | Guarda fecha, zona, temperatura, humedad, viento y lluvia. Evita duplicados por fecha y zona. |
+| 2. Consultar por zona | Permite elegir la zona por número o nombre y consultar sus mediciones. |
+| 3. Consultar histórico local | Muestra las mediciones guardadas y sus alertas. |
+| 4. Consultar Open-Meteo | Busca una ciudad y muestra los datos diarios del intervalo de fechas elegido. |
+| 5. Modificar | Selecciona un registro y el campo que quieres editar. |
+| 6. Borrar | Pide confirmación antes de eliminar el registro seleccionado. |
+| 7. Salir | Cierra la aplicación. |
+
+Se aceptan fechas desde el 1 de enero de 2021 hasta hoy, en formato `AAAA-MM-DD`. La temperatura admite de −50 a 50 °C, la humedad de 0 a 100 %, el viento de 0 a 250 km/h y la lluvia de 0 a 800 mm, con ambos extremos incluidos.
+
+Al guardar y consultar mediciones locales, aparecen avisos de calor por encima de 35 °C, calor extremo para trabajadores por encima de 38 °C, viento por encima de 70 km/h y lluvia por encima de 30 mm.
 
 ## Estructura del proyecto
 
@@ -32,17 +35,18 @@ Al ejecutar la aplicación, el menú ofrece seis opciones:
 | `validaciones.py` | Comprueba la fecha, la zona y los valores de temperatura, humedad, viento y lluvia. |
 | `almacenamiento.py` | Contiene funciones para cargar y guardar registros en JSON y detectar duplicados por fecha y zona. |
 | `alertas.py` | Comprueba si una medición supera el umbral indicado para calor, viento o lluvia. |
-| `openmeteo.py` | Script independiente que consulta los datos meteorológicos actuales de Madrid en Open-Meteo y muestra el resultado en la terminal. |
+| `openmeteo.py` | Consulta el histórico de Open-Meteo desde la opción 4 del menú. |
 | `data/` | Carpeta donde se guarda el histórico local en `datos_meteorologicos.json`. |
 | `requirements.txt` | Lista las dependencias declaradas para instalar con `pip`. |
+| `tests/` | Pruebas automáticas de menú, almacenamiento, validaciones, alertas y Open-Meteo. |
 | `.gitignore` | Indica a Git qué archivos y carpetas locales debe ignorar, como `.venv/`. |
 
 ## Requisitos
 
-- **Python 3.** El proyecto se ha probado con Python 3.12. La aplicación de terminal (`main.py`) utiliza la biblioteca estándar de Python.
-- **Git** para clonar el repositorio.
-- **pip** para instalar las dependencias. El archivo `requirements.txt` incluye `pytest` para ejecutar las pruebas.
-- **Para usar `openmeteo.py`** se necesita conexión a Internet y tener instalada la biblioteca `requests`. Actualmente se instala por separado.
+- Python 3.12 recomendado. El entorno del proyecto utiliza Python 3.12.10 en Windows, con pip y venv. Las instrucciones siguientes usan PowerShell.
+- Git para clonar el repositorio. El proyecto utiliza `requests` al arrancar y `pytest` para las pruebas. Ambas dependencias se instalan desde `requirements.txt`.
+- Acceso de lectura al catálogo incluido en `data/zonas_madrid.json` y de escritura en `data/` para el histórico y el registro de actividad `app.log`.
+- Conexión a Internet para descargar las dependencias y consultar Open-Meteo. Una vez instalado, el menú local funciona sin conexión.
 
 ## Instalación y puesta en marcha
 
@@ -85,13 +89,7 @@ Con el entorno virtual activo y desde la carpeta del proyecto, ejecuta:
 python -m pip install -r requirements.txt
 ```
 
-Este comando instala `pytest` para ejecutar las pruebas del proyecto.
-
-Si también quieres consultar los datos de Madrid con `openmeteo.py`, instala `requests` en el mismo entorno:
-
-```powershell
-python -m pip install requests
-```
+Este comando instala las dependencias de la aplicación y las de las pruebas.
 
 ## Ejecutar la aplicación
 
@@ -108,14 +106,14 @@ python main.py
    | Campo | Valor de ejemplo |
    |---|---|
    | Fecha | `2026-11-27` |
-   | Zona | `Getafe` |
+   | Zona | `Madrid` |
    | Temperatura | `18` °C |
    | Humedad | `65` % |
    | Velocidad del viento | `12` km/h |
    | Lluvia | `2.5` mm |
 
-2. Cuando aparezca «Registro guardado correctamente», elige `2` y escribe `Getafe`. Entre los resultados debe aparecer la medición de esa fecha con los valores introducidos.
-3. Elige `6` para salir. Puedes volver a ejecutar `python main.py` y elegir `3` para consultar el histórico guardado.
+2. Cuando aparezca «Registro guardado correctamente», responde `n` para volver al menú, elige `2` y escribe `Madrid`. Entre los resultados debe aparecer la medición de esa fecha con los valores introducidos.
+3. Elige `7` para salir. Puedes volver a ejecutar `python main.py` y elegir `3` para consultar el histórico guardado.
 
 ## Ejecutar las pruebas
 
@@ -124,6 +122,3 @@ Desde la carpeta que contiene `main.py`, con el entorno virtual activo, ejecuta:
 ```powershell
 python -m pytest -q
 ```
-
-En esta versión del repositorio todavía falta incorporar los archivos de prueba.
-En una copia recién clonada, pytest mostrará `no tests ran`.
