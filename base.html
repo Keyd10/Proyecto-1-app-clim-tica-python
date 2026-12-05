@@ -1,0 +1,48 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>EcoClima</title>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='style.css') }}">
+</head>
+
+<body>
+
+<header>
+    <h1>🌦 EcoClima</h1>
+    <p>Gestión meteorológica</p>
+
+    <nav>
+        <a href="{{ url_for('inicio') }}">Inicio</a>
+        <a href="{{ url_for('historico') }}">Histórico</a>
+        <a href="{{ url_for('consultar_zona') }}">Por zona</a>
+        <a href="{{ url_for('ver_estadisticas') }}">Estadísticas</a>
+        <a href="{{ url_for('consultar_openmeteo') }}">Open-Meteo</a>
+    </nav>
+</header>
+
+<main>
+
+    {% with mensajes = get_flashed_messages(with_categories=true) %}
+        {% for categoria, mensaje in mensajes %}
+            <div class="mensaje {{ categoria }}">
+                {{ mensaje }}
+            </div>
+        {% endfor %}
+    {% endwith %}
+
+    {% block contenido %}{% endblock %}
+
+</main>
+
+<footer>
+    EcoClima · Aplicación web
+</footer>
+
+</body>
+</html>

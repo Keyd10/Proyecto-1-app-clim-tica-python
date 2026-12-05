@@ -1,0 +1,60 @@
+
+{% extends "base.html" %}
+
+{% block contenido %}
+
+<section class="panel">
+
+    <h2>Estadísticas meteorológicas</h2>
+
+    <p>Selecciona el intervalo de fechas para calcular las estadísticas.</p>
+
+    <form method="POST">
+
+        <label>Fecha inicial</label>
+        <input type="date" name="fecha_inicio"
+               value="{{ fecha_inicio }}" required>
+
+        <label>Fecha final</label>
+        <input type="date" name="fecha_fin"
+               value="{{ fecha_fin }}" required>
+
+        <button type="submit">Calcular estadísticas</button>
+
+    </form>
+
+    {% if filas %}
+
+        <h3>Resultados</h3>
+
+        <p>Registros analizados: {{ total }}</p>
+
+        <div class="tabla-scroll">
+            <table>
+                <tr>
+                    <th>Variable</th>
+                    <th>Media</th>
+                    <th>Mediana</th>
+                    <th>Moda</th>
+                    <th>Mínimo</th>
+                    <th>Máximo</th>
+                </tr>
+
+                {% for fila in filas %}
+                <tr>
+                    <td>{{ fila.variable }} ({{ fila.unidad }})</td>
+                    <td>{{ fila.media }}</td>
+                    <td>{{ fila.mediana }}</td>
+                    <td>{{ fila.moda }}</td>
+                    <td>{{ fila.minimo }}</td>
+                    <td>{{ fila.maximo }}</td>
+                </tr>
+                {% endfor %}
+            </table>
+        </div>
+
+    {% endif %}
+
+</section>
+
+{% endblock %}

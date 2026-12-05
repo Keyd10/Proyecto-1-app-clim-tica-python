@@ -1,0 +1,77 @@
+
+{% extends "base.html" %}
+
+{% block contenido %}
+
+<section class="panel">
+
+    <h2>Histórico de mediciones</h2>
+
+    <div class="tabla-scroll">
+        <table>
+            <tr>
+                <th>Fecha</th>
+                <th>Zona</th>
+                <th>Temperatura</th>
+                <th>Humedad</th>
+                <th>Viento</th>
+                <th>Lluvia</th>
+                <th>Acciones</th>
+            </tr>
+
+            {% for registro in datos %}
+            {% set indice = loop.index0 %}
+
+            <tr>
+                <td>{{ registro.fecha }}</td>
+                <td>{{ registro.zona }}</td>
+                <td>{{ registro.temperatura }}</td>
+                <td>{{ registro.humedad }}</td>
+                <td>{{ registro.viento }}</td>
+                <td>{{ registro.lluvia }}</td>
+
+                <td>
+
+                    <details>
+                        <summary>Modificar</summary>
+
+                        <form method="POST"
+                              action="{{ url_for('modificar', indice=indice) }}">
+
+                            <select name="campo">
+                                <option value="fecha">Fecha</option>
+                                <option value="zona">Zona</option>
+                                <option value="temperatura">Temperatura</option>
+                                <option value="humedad">Humedad</option>
+                                <option value="viento">Viento</option>
+                                <option value="lluvia">Lluvia</option>
+                            </select>
+
+                            <input name="valor"
+                                   placeholder="Nuevo valor"
+                                   required>
+
+                            <button type="submit">Guardar</button>
+                        </form>
+                    </details>
+
+                    <form method="POST"
+                          action="{{ url_for('borrar', indice=indice) }}"
+                          onsubmit="return confirm('¿Eliminar registro?');">
+
+                        <button class="borrar" type="submit">
+                            Borrar
+                        </button>
+
+                    </form>
+
+                </td>
+            </tr>
+            {% endfor %}
+
+        </table>
+    </div>
+
+</section>
+
+{% endblock %}

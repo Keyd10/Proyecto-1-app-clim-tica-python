@@ -1,0 +1,64 @@
+
+{% extends "base.html" %}
+
+{% block contenido %}
+
+<section class="panel">
+
+    <h2>Consultar por zona geográfica</h2>
+
+    <form method="POST">
+
+        <label>Selecciona zona</label>
+
+        <select name="zona" required>
+            <option value="">Selecciona zona</option>
+
+            {% for elemento in zonas %}
+                <option value="{{ elemento }}"
+                    {% if elemento == zona %}selected{% endif %}>
+                    {{ elemento }}
+                </option>
+            {% endfor %}
+
+        </select>
+
+        <button type="submit">Consultar</button>
+
+    </form>
+
+    {% if zona %}
+
+        <h3>Resultados: {{ zona }}</h3>
+
+        <div class="tabla-scroll">
+            <table>
+                <tr>
+                    <th>Fecha</th>
+                    <th>Temperatura</th>
+                    <th>Humedad</th>
+                    <th>Viento</th>
+                    <th>Lluvia</th>
+                </tr>
+
+                {% for registro in registros %}
+                <tr>
+                    <td>{{ registro.fecha }}</td>
+                    <td>{{ registro.temperatura }}</td>
+                    <td>{{ registro.humedad }}</td>
+                    <td>{{ registro.viento }}</td>
+                    <td>{{ registro.lluvia }}</td>
+                </tr>
+                {% endfor %}
+            </table>
+        </div>
+
+        {% if not registros %}
+            <p>No hay mediciones para esta zona.</p>
+        {% endif %}
+
+    {% endif %}
+
+</section>
+
+{% endblock %}

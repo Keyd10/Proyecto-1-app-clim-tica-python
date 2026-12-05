@@ -1,0 +1,115 @@
+
+{% extends "base.html" %}
+
+{% block contenido %}
+
+<section class="panel">
+    <h2>Panel principal</h2>
+
+    <div class="indicadores">
+        <div class="indicador">
+            <span>Registros almacenados</span>
+            <strong>{{ total }}</strong>
+        </div>
+
+        <div class="indicador">
+            <span>Alertas detectadas</span>
+            <strong>{{ alertas|length }}</strong>
+        </div>
+    </div>
+</section>
+
+
+<section class="panel">
+
+    <h2>Registrar medición</h2>
+
+    <form action="{{ url_for('registrar') }}"
+          method="POST"
+          class="formulario">
+
+        <label>Fecha</label>
+        <input type="date" name="fecha" required>
+
+        <label>Zona</label>
+        <select name="zona" required>
+            <option value="">Selecciona zona</option>
+            {% for zona in zonas %}
+                <option value="{{ zona }}">{{ zona }}</option>
+            {% endfor %}
+        </select>
+
+        <label>Temperatura (°C)</label>
+        <input type="number" step="any"
+               name="temperatura" required>
+
+        <label>Humedad (%)</label>
+        <input type="number" step="any"
+               name="humedad" required>
+
+        <label>Viento (km/h)</label>
+        <input type="number" step="any"
+               name="viento" required>
+
+        <label>Lluvia (mm)</label>
+        <input type="number" step="any"
+               name="lluvia" required>
+
+        <button type="submit">Guardar medición</button>
+
+    </form>
+
+</section>
+
+
+<section class="panel">
+
+    <h2>Últimas mediciones</h2>
+
+    <div class="tabla-scroll">
+        <table>
+            <tr>
+                <th>Fecha</th>
+                <th>Zona</th>
+                <th>Temperatura</th>
+                <th>Humedad</th>
+                <th>Viento</th>
+                <th>Lluvia</th>
+            </tr>
+
+            {% for registro in ultimos %}
+            <tr>
+                <td>{{ registro.fecha }}</td>
+                <td>{{ registro.zona }}</td>
+                <td>{{ registro.temperatura }}</td>
+                <td>{{ registro.humedad }}</td>
+                <td>{{ registro.viento }}</td>
+                <td>{{ registro.lluvia }}</td>
+            </tr>
+            {% endfor %}
+        </table>
+    </div>
+
+</section>
+
+
+<section class="panel">
+
+    <h2>Alertas meteorológicas</h2>
+
+    {% for elemento in alertas %}
+        <div class="alerta">
+            <strong>
+                {{ elemento.registro.fecha }} -
+                {{ elemento.registro.zona }}
+            </strong>
+
+            {{ elemento.avisos|join(", ") }}
+        </div>
+    {% else %}
+        <p>No hay alertas detectadas.</p>
+    {% endfor %}
+
+</section>
+
+{% endblock %}
