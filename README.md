@@ -111,3 +111,64 @@ Desde la carpeta que contiene `main.py`, ejecuta:
 ```powershell
 .\.venv\Scripts\python.exe -m pytest -q
 ```
+
+
+## Otras formas de usar EcoClima
+
+La instalación anterior permite trabajar desde la terminal con `main.py`. También puedes abrir una ventana de escritorio o probar la web local. Ejecuta los comandos de escritorio desde la carpeta que contiene `main.py`, después de instalar las dependencias en `.venv`.
+
+| Modalidad | Archivo de inicio | Cuándo usarla |
+|---|---|---|
+| Terminal principal | `main.py` | Para trabajar con el menú de siete opciones descrito arriba. |
+| Interfaz gráfica de escritorio (opcional) | `interfaz.py` | Para registrar mediciones con un formulario y consultar o editar el histórico en una tabla. |
+| Estadísticas (opcional) | `menu_con_estadisticas.py` o `interfaz_con_estadisticas.py` | Para resumir las mediciones de un intervalo desde la terminal o desde una ventana. |
+| Página web local (opcional, rama `PilarCurras-web`) | `app.py` | Para acceder desde un navegador. Requiere Flask y la preparación indicada más abajo. |
+
+### Interfaz gráfica de escritorio (opcional)
+
+La ventana utiliza Tkinter. Para abrir **EcoClima - Gestión meteorológica**, ejecuta:
+
+```powershell
+.\.venv\Scripts\python.exe interfaz.py
+```
+
+En **Registrar medición**, selecciona la zona, introduce la fecha y los cuatro valores meteorológicos y guarda. En **Histórico** puedes seleccionar una fila para modificarla o eliminarla. **Consultar por zona** filtra las mediciones locales y **Open-Meteo** consulta el histórico externo de una ciudad entre dos fechas. La terminal y la ventana leen y escriben en el mismo `data/datos_meteorologicos.json` cuando se ejecutan desde la misma copia del proyecto. Para salir, cierra la ventana.
+
+Si la ventana no aparece, ejecuta `.\.venv\Scripts\python.exe -m tkinter`. Debería abrirse la ventana de prueba de Tcl/Tk. Si aparece un error de importación de Tkinter, revisa que tu instalación de Python incluya el componente Tcl/Tk.
+
+### Consultar estadísticas (opcional)
+
+Las variantes con estadísticas usan `estadisticas.py` para calcular la media, mediana, moda, mínimo y máximo de temperatura, humedad, viento y lluvia. El cálculo utiliza las mediciones del histórico local entre la fecha inicial y la final, ambas incluidas.
+
+- **Desde la terminal**, ejecuta `.\.venv\Scripts\python.exe menu_con_estadisticas.py`. Elige **7. Calcular estadísticas**. En esta variante se sale con la opción **8**.
+- **Desde la ventana**, ejecuta `.\.venv\Scripts\python.exe interfaz_con_estadisticas.py` y abre **Calcular estadísticas**.
+
+### Página web local con Flask (opcional)
+
+La versión web revisada está en la rama `PilarCurras-web`. Permite consultar el panel de inicio, el histórico, las mediciones por zona, las estadísticas y Open-Meteo. Los formularios permiten registrar, modificar y borrar mediciones. Para probarla con un histórico propio, prepara una segunda carpeta junto al proyecto principal.
+
+**1. Preparar la copia web.** Desde la raíz del repositorio, ejecuta este bloque una sola vez. Necesitas acceso al repositorio remoto y que el nombre `EcoClima-web` esté libre en la carpeta superior.
+
+```powershell
+git fetch origin
+git worktree add --detach ..\EcoClima-web origin/PilarCurras-web
+cd ..\EcoClima-web
+git restore --source=origin/main --worktree -- estadisticas.py
+New-Item -ItemType Directory -Force templates, static | Out-Null
+Copy-Item -Path .\*.html -Destination .\templates
+Copy-Item -Path .\style.css -Destination .\static
+```
+
+La rama web contiene las plantillas HTML y la hoja de estilo en la raíz. Los comandos las colocan en las carpetas que busca Flask y traen desde `main` el módulo que necesita la vista de estadísticas.
+
+**2. Crear el entorno e iniciar el servidor.** Desde `EcoClima-web`, ejecuta:
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt Flask
+.\.venv\Scripts\python.exe -m flask --app app run --host 127.0.0.1 --port 5000
+```
+
+**3. Abrir la web.** Con la terminal abierta, visita **http://127.0.0.1:5000/** en tu navegador. La copia web utiliza su propio archivo `data/datos_meteorologicos.json`. Para detener el servidor, pulsa `Ctrl+C`. En otra sesión, vuelve a la carpeta `EcoClima-web` y repite únicamente el comando que inicia Flask.
+
+Si el puerto 5000 está ocupado, cambia el argumento a `--port 5001` y abre **http://127.0.0.1:5001/**. Si Flask indica que falta una plantilla, comprueba que existe `templates/index.html` junto a `app.py`.
