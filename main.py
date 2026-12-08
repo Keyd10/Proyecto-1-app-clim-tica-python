@@ -5,7 +5,7 @@ from pathlib import Path
 
 import almacenamiento
 import validaciones
-from pathlib import Path
+from alertas import evaluar_alertas
 import logging
 
 RUTA_LOG = Path(__file__).resolve().parent / "data" / "app.log"
