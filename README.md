@@ -36,6 +36,12 @@ Al guardar y consultar mediciones locales, aparecen avisos de calor por encima d
 | `almacenamiento.py` | Contiene funciones para cargar y guardar registros en JSON y detectar duplicados por fecha y zona. |
 | `alertas.py` | Comprueba si una medición supera el umbral indicado para calor, viento o lluvia. |
 | `openmeteo.py` | Consulta el histórico de Open-Meteo desde la opción 4 del menú. |
+| `app.py` | Servidor web local con Flask. |
+| `templates/` | Plantilla base y páginas HTML que carga Flask. |
+| `static/` | Hoja de estilos de la web (`style.css`). |
+| `interfaz.py` | Interfaz gráfica de escritorio con Tkinter. |
+| `estadisticas.py` | Cálculos para `menu_con_estadisticas.py`, `interfaz_con_estadisticas.py` y la web. |
+| `docs/` | [Manual de EcoClima](docs/EcoClima-documentacion.txt) y catálogos antiguos en `referencia/`. El catálogo activo es `data/zonas_madrid.json`. |
 | `data/` | Carpeta donde se guarda el histórico local en `datos_meteorologicos.json`. |
 | `requirements.txt` | Lista las dependencias declaradas para instalar con `pip`. |
 | `tests/` | Pruebas automáticas de menú, almacenamiento, validaciones, alertas y Open-Meteo. |
@@ -122,7 +128,7 @@ La instalación anterior permite trabajar desde la terminal con `main.py`. Tambi
 | Terminal principal | `main.py` | Para trabajar con el menú de siete opciones descrito arriba. |
 | Interfaz gráfica de escritorio (opcional) | `interfaz.py` | Para registrar mediciones con un formulario y consultar o editar el histórico en una tabla. |
 | Estadísticas (opcional) | `menu_con_estadisticas.py` o `interfaz_con_estadisticas.py` | Para resumir las mediciones de un intervalo desde la terminal o desde una ventana. |
-| Página web local (opcional, rama `PilarCurras-web`) | `app.py` | Para acceder desde un navegador. Requiere Flask y la preparación indicada más abajo. |
+| Página web local (opcional) | `app.py` | Para acceder desde un navegador. Requiere Flask y la preparación indicada más abajo. |
 
 ### Interfaz gráfica de escritorio (opcional)
 
@@ -145,30 +151,13 @@ Las variantes con estadísticas usan `estadisticas.py` para calcular la media, m
 
 ### Página web local con Flask (opcional)
 
-La versión web revisada está en la rama `PilarCurras-web`. Permite consultar el panel de inicio, el histórico, las mediciones por zona, las estadísticas y Open-Meteo. Los formularios permiten registrar, modificar y borrar mediciones. Para probarla con un histórico propio, prepara una segunda carpeta junto al proyecto principal.
-
-**1. Preparar la copia web.** Desde la raíz del repositorio, ejecuta este bloque una sola vez. Necesitas acceso al repositorio remoto y que el nombre `EcoClima-web` esté libre en la carpeta superior.
+Desde la carpeta que contiene `app.py`, instala Flask en el entorno del proyecto e inicia el servidor local.
 
 ```powershell
-git fetch origin
-git worktree add --detach ..\EcoClima-web origin/PilarCurras-web
-cd ..\EcoClima-web
-git restore --source=origin/main --worktree -- estadisticas.py
-New-Item -ItemType Directory -Force templates, static | Out-Null
-Copy-Item -Path .\*.html -Destination .\templates
-Copy-Item -Path .\style.css -Destination .\static
-```
-
-La rama web contiene las plantillas HTML y la hoja de estilo en la raíz. Los comandos las colocan en las carpetas que busca Flask y traen desde `main` el módulo que necesita la vista de estadísticas.
-
-**2. Crear el entorno e iniciar el servidor.** Desde `EcoClima-web`, ejecuta:
-
-```powershell
-py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt Flask
 .\.venv\Scripts\python.exe -m flask --app app run --host 127.0.0.1 --port 5000
 ```
 
-**3. Abrir la web.** Con la terminal abierta, visita **http://127.0.0.1:5000/** en tu navegador. La copia web utiliza su propio archivo `data/datos_meteorologicos.json`. Para detener el servidor, pulsa `Ctrl+C`. En otra sesión, vuelve a la carpeta `EcoClima-web` y repite únicamente el comando que inicia Flask.
+Abre [EcoClima en el navegador](http://127.0.0.1:5000/). En las siguientes sesiones basta con ejecutar la segunda línea. Para detener el servidor, pulsa `Ctrl+C`. Si el puerto está ocupado, cambia a `--port 5001` y abre http://127.0.0.1:5001/.
 
-Si el puerto 5000 está ocupado, cambia el argumento a `--port 5001` y abre **http://127.0.0.1:5001/**. Si Flask indica que falta una plantilla, comprueba que existe `templates/index.html` junto a `app.py`.
+La web permite registrar, consultar, modificar y borrar mediciones, filtrar por zona, calcular estadísticas y consultar Open-Meteo. Comparte `data/datos_meteorologicos.json` con las demás interfaces de esta carpeta. Flask carga las páginas desde `templates/` y los estilos desde `static/style.css`.

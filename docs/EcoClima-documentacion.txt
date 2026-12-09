@@ -6,6 +6,7 @@ Este manual está dirigido a quien instala EcoClima por primera vez y a quien
 mantiene su código. Describe las copias disponibles de main (b3ebc32) y de
 PilarCurras-web (f334991). Los números de menú, rangos y resultados de pruebas
 corresponden a esas revisiones. El último apartado recoge sus incidencias.
+Las rutas y el inicio de la web se han actualizado para la nueva estructura.
 
 ÍNDICE
   1. Para qué sirve EcoClima
@@ -118,30 +119,15 @@ el intervalo. El apartado 9 explica las medidas y cómo se tratan los vacíos.
 
 5. PÁGINA WEB LOCAL CON FLASK (OPCIONAL)
 
-La revisión web tiene su propio app.py. Se puede probar en otra carpeta, con
-sus datos y su entorno, mientras sigues trabajando en tu rama. Desde la raíz
-del repositorio, ejecuta estas instrucciones una sola vez. La carpeta hermana
-EcoClima-web debe estar disponible. Los hashes fijan las versiones descritas.
+La web se inicia desde la misma carpeta que main.py. Utiliza el entorno
+del apartado 2 y comparte el histórico local con la ventana y la terminal.
 
-    git fetch origin
-    git worktree add --detach ..\EcoClima-web f334991
-    cd ..\EcoClima-web
-    git restore --source=b3ebc32 --worktree -- estadisticas.py
-    New-Item -ItemType Directory -Force templates, static | Out-Null
-    Copy-Item -Path .\*.html -Destination .\templates
-    Copy-Item -Path .\style.css -Destination .\static
-    py -3.12 -m venv .venv
     .\.venv\Scripts\python.exe -m pip install -r requirements.txt Flask
     .\.venv\Scripts\python.exe -m flask --app app run --host 127.0.0.1 --port 5000
 
-Abre http://127.0.0.1:5000/ y mantén la terminal abierta. Para detener el
-servidor, pulsa Ctrl+C. La próxima vez entra en EcoClima-web y ejecuta solo
-la última línea. Si el puerto está ocupado, utiliza --port 5001 y abre
-http://127.0.0.1:5001/. Esta configuración es para demostraciones locales.
-
-La preparación se debe a dos detalles de esa rama: app.py importa el módulo
-estadisticas.py, disponible en main, y Flask busca las plantillas en templates
-y la hoja de estilo en static. En f334991 los HTML y style.css están en la raíz.
+Abre http://127.0.0.1:5000/ en el navegador. En sesiones posteriores basta
+con la segunda línea. Para detener el servidor, pulsa Ctrl+C. Si el puerto
+está ocupado, utiliza --port 5001 y abre http://127.0.0.1:5001/.
 
 Rutas de app.py
   GET  /                   Panel, diez últimas mediciones y alertas.
@@ -175,7 +161,9 @@ redirecciones, mensajes al usuario y respuestas ante errores 404 y 500.
                               navegación, formularios, selección y tablas.
   menu_con_estadisticas.py    Variante del menú de terminal.
   interfaz_con_estadisticas.py Variante de escritorio con vista estadística.
-  app.py, HTML y style.css    Modalidad web, en la revisión indicada arriba.
+  app.py                      Servidor local Flask.
+  templates/                  Plantillas HTML de la web.
+  static/style.css            Estilos compartidos por las páginas.
   tests/                      Pruebas de módulos e integración con el menú.
   data/datos_meteorologicos.json   Histórico de la copia de trabajo.
   data/zonas_madrid.json           Catálogo que abre validaciones.py.
@@ -183,7 +171,7 @@ redirecciones, mensajes al usuario y respuestas ante errores 404 y 500.
   README.md, requirements.txt      Guía de inicio y dependencias fijadas.
   .gitignore                       Exclusiones del control de versiones.
 
-También existen zonas_madrid.json y zonas_madrid.py en la raíz. El catálogo
+docs/referencia/ conserva los dos catálogos antiguos. El catálogo
 activo se resuelve desde la carpeta del módulo hacia data/zonas_madrid.json.
 Si se cambian las zonas, conviene comprobar esta ruta antes de editar una copia.
 
@@ -389,7 +377,7 @@ posteriores. Tampoco acredita una prueba completa de la ventana ni de la web.
   debería abrir una ventana de prueba de Tcl/Tk.
 
 • La web no encuentra una plantilla o estadisticas.py. Comprueba que estás
-  en la carpeta EcoClima-web y que existen templates/index.html, static/style.css
+  en la raíz del proyecto y que existen templates/index.html, static/style.css
   y estadisticas.py junto a app.py según la estructura del apartado 5.
 
 Repositorio del equipo:
