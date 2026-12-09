@@ -3,7 +3,7 @@ from datetime import date, timedelta
 
 import pytest
 
-import validaciones as v
+from ecoclima import validaciones as v
 
 
 @pytest.mark.parametrize(

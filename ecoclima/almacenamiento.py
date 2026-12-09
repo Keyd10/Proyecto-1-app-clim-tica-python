@@ -4,12 +4,9 @@ import os
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
-# Ruta independiente del directorio de trabajo
-ARCHIVO_DATOS = (
-    Path(__file__).resolve().parent
-    / "data"
-    / "datos_meteorologicos.json"
-)
+from .rutas import DATOS
+
+ARCHIVO_DATOS = DATOS / "datos_meteorologicos.json"
 
 
 CAMPOS = ("fecha", "zona", "temperatura", "humedad", "viento", "lluvia")

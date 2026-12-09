@@ -146,6 +146,13 @@ redirecciones, mensajes al usuario y respuestas ante errores 404 y 500.
 
 6. ARCHIVOS Y RESPONSABILIDADES
 
+En la raíz se conservan los lanzadores de terminal, escritorio y web.
+Los módulos de cálculo, almacenamiento, consultas y validación se importan
+desde ecoclima/. Las implementaciones de los menús están en ecoclima/consola/,
+las ventanas en ecoclima/escritorio/ y las vistas Flask en ecoclima/web/.
+ecoclima/rutas.py localiza data/ en la raíz, incluso al iniciar la aplicación
+desde otro directorio.
+
   main.py                     Entrada principal. Coordina el menú, pregunta
                               los campos, convierte las entradas y llama a
                               validaciones, almacenamiento y Open-Meteo.
@@ -162,8 +169,8 @@ redirecciones, mensajes al usuario y respuestas ante errores 404 y 500.
   menu_con_estadisticas.py    Variante del menú de terminal.
   interfaz_con_estadisticas.py Variante de escritorio con vista estadística.
   app.py                      Servidor local Flask.
-  templates/                  Plantillas HTML de la web.
-  static/style.css            Estilos compartidos por las páginas.
+  ecoclima/web/templates/     Plantillas HTML de la web.
+  ecoclima/web/static/style.css  Estilos compartidos por las páginas.
   tests/                      Pruebas de módulos e integración con el menú.
   data/datos_meteorologicos.json   Histórico de la copia de trabajo.
   data/zonas_madrid.json           Catálogo que abre validaciones.py.
@@ -172,7 +179,7 @@ redirecciones, mensajes al usuario y respuestas ante errores 404 y 500.
   .gitignore                       Exclusiones del control de versiones.
 
 docs/referencia/ conserva los dos catálogos antiguos. El catálogo
-activo se resuelve desde la carpeta del módulo hacia data/zonas_madrid.json.
+activo se lee de data/zonas_madrid.json, en la raíz del proyecto.
 Si se cambian las zonas, conviene comprobar esta ruta antes de editar una copia.
 
 7. FORMATO DEL HISTÓRICO Y VALIDACIONES
@@ -377,8 +384,8 @@ posteriores. Tampoco acredita una prueba completa de la ventana ni de la web.
   debería abrir una ventana de prueba de Tcl/Tk.
 
 • La web no encuentra una plantilla o estadisticas.py. Comprueba que estás
-  en la raíz del proyecto y que existen templates/index.html, static/style.css
-  y estadisticas.py junto a app.py según la estructura del apartado 5.
+  en la raíz del proyecto y que existen ecoclima/web/templates/index.html,
+  ecoclima/web/static/style.css y ecoclima/estadisticas.py.
 
 Repositorio del equipo:
 https://github.com/Keyd10/Proyecto-1-app-clim-tica-python
