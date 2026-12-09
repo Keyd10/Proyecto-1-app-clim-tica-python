@@ -1,6 +1,6 @@
 import pytest
 
-import alertas
+from ecoclima import alertas
 
 
 @pytest.mark.parametrize(

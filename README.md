@@ -29,18 +29,24 @@ Al guardar y consultar mediciones locales, aparecen avisos de calor por encima d
 
 ## Estructura del proyecto
 
+Los archivos Python de la raíz sirven para iniciar la aplicación. La lógica común está en el paquete `ecoclima/`. Ejecuta los comandos de esta guía desde la raíz del repositorio.
+
 | Archivo o carpeta | Función |
 |---|---|
+| `ecoclima/consola/` | Menú principal y variante con estadísticas. |
+| `ecoclima/escritorio/` | Formularios y tablas de las dos interfaces Tkinter. |
+| `ecoclima/web/` | Rutas Flask, plantillas y estilos. |
+| `ecoclima/rutas.py` | Ubicación de la carpeta de datos común a las tres interfaces. |
 | `main.py` | Inicia la aplicación y muestra el menú para registrar, consultar, modificar y borrar mediciones. |
-| `validaciones.py` | Comprueba la fecha, la zona y los valores de temperatura, humedad, viento y lluvia. |
-| `almacenamiento.py` | Contiene funciones para cargar y guardar registros en JSON y detectar duplicados por fecha y zona. |
-| `alertas.py` | Comprueba si una medición supera el umbral indicado para calor, viento o lluvia. |
-| `openmeteo.py` | Consulta el histórico de Open-Meteo desde la opción 4 del menú. |
+| `ecoclima/validaciones.py` | Comprueba la fecha, la zona y los valores de temperatura, humedad, viento y lluvia. |
+| `ecoclima/almacenamiento.py` | Contiene funciones para cargar y guardar registros en JSON y detectar duplicados por fecha y zona. |
+| `ecoclima/alertas.py` | Comprueba si una medición supera el umbral indicado para calor, viento o lluvia. |
+| `ecoclima/openmeteo.py` | Consulta el histórico de Open-Meteo desde la opción 4 del menú. |
 | `app.py` | Servidor web local con Flask. |
-| `templates/` | Plantilla base y páginas HTML que carga Flask. |
-| `static/` | Hoja de estilos de la web (`style.css`). |
+| `ecoclima/web/templates/` | Plantilla base y páginas HTML que carga Flask. |
+| `ecoclima/web/static/` | Hoja de estilos de la web (`style.css`). |
 | `interfaz.py` | Interfaz gráfica de escritorio con Tkinter. |
-| `estadisticas.py` | Cálculos para `menu_con_estadisticas.py`, `interfaz_con_estadisticas.py` y la web. |
+| `ecoclima/estadisticas.py` | Cálculos para `menu_con_estadisticas.py`, `interfaz_con_estadisticas.py` y la web. |
 | `docs/` | [Manual de EcoClima](docs/EcoClima-documentacion.txt) y catálogos antiguos en `referencia/`. El catálogo activo es `data/zonas_madrid.json`. |
 | `data/` | Carpeta donde se guarda el histórico local en `datos_meteorologicos.json`. |
 | `requirements.txt` | Lista las dependencias declaradas para instalar con `pip`. |
@@ -144,7 +150,7 @@ Si la ventana no aparece, ejecuta `.\.venv\Scripts\python.exe -m tkinter`. Deber
 
 ### Consultar estadísticas (opcional)
 
-Las variantes con estadísticas usan `estadisticas.py` para calcular la media, mediana, moda, mínimo y máximo de temperatura, humedad, viento y lluvia. El cálculo utiliza las mediciones del histórico local entre la fecha inicial y la final, ambas incluidas.
+Las variantes con estadísticas usan `ecoclima/estadisticas.py` para calcular la media, mediana, moda, mínimo y máximo de temperatura, humedad, viento y lluvia. El cálculo utiliza las mediciones del histórico local entre la fecha inicial y la final, ambas incluidas.
 
 - **Desde la terminal**, ejecuta `.\.venv\Scripts\python.exe menu_con_estadisticas.py`. Elige **7. Calcular estadísticas**. En esta variante se sale con la opción **8**.
 - **Desde la ventana**, ejecuta `.\.venv\Scripts\python.exe interfaz_con_estadisticas.py` y abre **Calcular estadísticas**.
@@ -160,4 +166,4 @@ Desde la carpeta que contiene `app.py`, instala Flask en el entorno del proyecto
 
 Abre [EcoClima en el navegador](http://127.0.0.1:5000/). En las siguientes sesiones basta con ejecutar la segunda línea. Para detener el servidor, pulsa `Ctrl+C`. Si el puerto está ocupado, cambia a `--port 5001` y abre http://127.0.0.1:5001/.
 
-La web permite registrar, consultar, modificar y borrar mediciones, filtrar por zona, calcular estadísticas y consultar Open-Meteo. Comparte `data/datos_meteorologicos.json` con las demás interfaces de esta carpeta. Flask carga las páginas desde `templates/` y los estilos desde `static/style.css`.
+La web permite registrar, consultar, modificar y borrar mediciones, filtrar por zona, calcular estadísticas y consultar Open-Meteo. Comparte `data/datos_meteorologicos.json` con las demás interfaces de esta carpeta. Flask carga las páginas desde `ecoclima/web/templates/` y los estilos desde `ecoclima/web/static/style.css`.

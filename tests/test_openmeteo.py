@@ -1,7 +1,7 @@
 from unittest.mock import Mock, call
 
 import pytest
-import openmeteo
+from ecoclima import openmeteo
 
 
 def test_obtener_datos_historicos(monkeypatch):
@@ -42,7 +42,7 @@ def test_zona_desconocida_no_consulta_el_historico(monkeypatch, capsys, respuest
 
 @pytest.mark.parametrize("fallo_en_historico", [False, True])
 def test_fallo_de_conexion_devuelve_el_control_al_menu(monkeypatch, capsys, fallo_en_historico):
-    import main
+    from ecoclima.consola import main
 
     coordenadas = Mock()
     coordenadas.json.return_value = {"results": [{"latitude": 40.4, "longitude": -3.7}]}

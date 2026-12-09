@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-import almacenamiento as alm
+from ecoclima import almacenamiento as alm
 
 
 def test_cargar_sin_archivo_devuelve_lista_vacia():
@@ -129,7 +129,7 @@ def test_fallo_al_reemplazar_conserva_disco_y_memoria(
 def test_arranque_con_json_corrupto_conserva_el_archivo(
     archivo_temporal, monkeypatch, capsys
 ):
-    import main
+    from ecoclima.consola import main
 
     archivo_temporal.parent.mkdir(parents=True)
     contenido = b"{json corrupto"

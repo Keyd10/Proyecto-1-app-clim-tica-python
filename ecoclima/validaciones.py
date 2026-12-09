@@ -3,8 +3,9 @@ import json
 import math
 import re
 from datetime import date
-from pathlib import Path
 import logging
+
+from .rutas import DATOS
 
 logger = logging.getLogger(__name__)
 
@@ -19,7 +20,7 @@ RANGOS = {
 }
 
 
-ARCHIVO_ZONAS = Path(__file__).resolve().parent / "data" / "zonas_madrid.json"
+ARCHIVO_ZONAS = DATOS / "zonas_madrid.json"
 
 
 def cargar_zonas():

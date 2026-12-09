@@ -1,6 +1,6 @@
-import almacenamiento
-import main
-import validaciones
+from ecoclima import almacenamiento
+from ecoclima.consola import main
+from ecoclima import validaciones
 
 
 def simular_entradas(monkeypatch, *entradas):

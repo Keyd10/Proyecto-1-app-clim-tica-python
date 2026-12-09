@@ -1,5 +1,5 @@
 import pytest
-import almacenamiento
+from ecoclima import almacenamiento
 
 
 @pytest.fixture(autouse=True)
